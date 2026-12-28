@@ -1,0 +1,32 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Completion requests — CivicLens{% endblock %}
+
+{% block admin_content %}
+<header class="admin-page-heading">
+  <div><p class="admin-eyebrow">OPERATIONS <span>/</span> TEAM VERIFICATION</p><h1>Completion requests</h1><p>Review the team's notes and photographs before resolving a complaint, or return it with a reason for more work.</p></div>
+  <span class="admin-result-count">{{ updates|length }} awaiting review</span>
+</header>
+{% if updates %}
+  <div class="completion-request-list">
+    {% for update in updates %}
+      <article class="admin-panel completion-request-card">
+        <div class="admin-panel-heading"><div><p class="admin-eyebrow">{{ update.assignment.complaint.public_id }} <span>/</span> {{ update.assignment.complaint.category.name }}</p><h2><a href="{{ url_for('admin.complaint_detail', complaint_id=update.assignment.complaint.id) }}">{{ update.assignment.complaint.title }}</a></h2></div><span class="priority-badge priority-{{ update.assignment.complaint.priority }}">{{ update.assignment.complaint.priority|title }} priority</span></div>
+        <div class="completion-request-meta"><span>Team: <strong>{{ update.assignment.team.name }}</strong></span><span>Submitted by: <strong>{{ update.submitted_by.full_name }}</strong></span><span>{{ update.created_at.strftime("%d %b %Y, %I:%M %p") }}</span><span>{{ update.assignment.complaint.address }}</span></div>
+        <p class="completion-request-notes">{{ update.notes }}</p>
+        {% if update.photos %}<div class="maintenance-update-photos">{% for photo in update.photos %}<a href="{{ url_for('admin.task_photo', photo_id=photo.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('admin.task_photo', photo_id=photo.id) }}" alt="Completion photo for {{ update.assignment.complaint.public_id }}"></a>{% endfor %}</div>{% endif %}
+        <form method="post" action="{{ url_for('admin.review_completion_request', update_id=update.id) }}" class="completion-review-form">
+          {{ review_forms[update.id].hidden_tag() }}
+          <label><span>{{ review_forms[update.id].decision.label.text }}</span>{{ review_forms[update.id].decision() }}</label>
+          <label><span>{{ review_forms[update.id].reason.label.text }}</span>{{ review_forms[update.id].reason(placeholder="Required when returning the task; optional for approval") }}</label>
+          <label class="admin-checkbox-field">{{ review_forms[update.id].share_with_citizen() }}<span>{{ review_forms[update.id].share_with_citizen.label.text }}</span></label>
+          <small class="admin-field-hint">Returning a task requires a reason that will be shared with the maintenance team.</small>
+          {{ review_forms[update.id].submit(class_="admin-button admin-button-primary") }}
+        </form>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <section class="admin-panel"><div class="admin-empty-state"><span aria-hidden="true">✓</span><strong>No completion requests waiting</strong><p>When a maintenance team submits completed work, it will appear here for verification.</p></div></section>
+{% endif %}
+{% endblock %}

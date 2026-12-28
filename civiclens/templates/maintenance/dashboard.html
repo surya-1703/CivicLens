@@ -1,0 +1,51 @@
+{% extends "maintenance/base.html" %}
+
+{% block title %}Maintenance dashboard — CivicLens{% endblock %}
+
+{% block maintenance_content %}
+<header class="admin-page-heading">
+  <div>
+    <p class="admin-eyebrow">FIELD OPERATIONS <span>/</span> OVERVIEW</p>
+    <h1>Welcome, {{ current_user.full_name.split()[0] }}.</h1>
+    <p>Review your assignments, record progress, and send completed work for admin verification.</p>
+  </div>
+  <a class="admin-button admin-button-primary" href="{{ url_for('maintenance.tasks') }}">View my tasks <span aria-hidden="true">→</span></a>
+</header>
+
+<section class="admin-stat-grid" aria-label="Maintenance task statistics">
+  <article class="admin-stat-card stat-total"><span>Total assigned tasks</span><strong>{{ statistics.total }}</strong><small>Current assignments</small></article>
+  <article class="admin-stat-card"><span>New assignments</span><strong>{{ statistics.new }}</strong><small>Ready for acceptance</small></article>
+  <article class="admin-stat-card"><span>Accepted</span><strong>{{ statistics.accepted }}</strong><small>Ready to begin</small></article>
+  <article class="admin-stat-card"><span>In progress</span><strong>{{ statistics.in_progress }}</strong><small>Work underway</small></article>
+  <article class="admin-stat-card"><span>Completion requests</span><strong>{{ statistics.completion_requests }}</strong><small>Awaiting admin verification</small></article>
+  <article class="admin-stat-card"><span>Completed</span><strong>{{ statistics.completed }}</strong><small>Verified or resolved</small></article>
+</section>
+
+<section class="admin-panel admin-list-panel">
+  <div class="admin-panel-heading">
+    <div><p class="admin-eyebrow">RECENT ACTIVITY</p><h2>Recently assigned tasks</h2></div>
+    <a class="admin-text-link" href="{{ url_for('maintenance.tasks') }}">View all <span aria-hidden="true">→</span></a>
+  </div>
+  {% if recent_tasks %}
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead><tr><th>Complaint</th><th>Category / location</th><th>Priority</th><th>Assigned</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          {% for assignment in recent_tasks %}
+            <tr>
+              <td><a class="admin-complaint-link" href="{{ url_for('maintenance.task_detail', complaint_id=assignment.complaint.id) }}"><strong>{{ assignment.complaint.public_id }}</strong><span>{{ assignment.complaint.title }}</span></a></td>
+              <td><span class="admin-cell-primary">{{ assignment.complaint.category.name }}</span><small class="admin-cell-muted">{{ assignment.complaint.address }}</small></td>
+              <td><span class="priority-badge priority-{{ assignment.complaint.priority }}">{{ assignment.complaint.priority|title }}</span></td>
+              <td>{{ assignment.assigned_at.strftime("%d %b %Y") }}</td>
+              <td><span class="status-badge status-{{ assignment.complaint.status }}">{{ status_labels[assignment.complaint.status] }}</span></td>
+              <td><a class="admin-row-link" href="{{ url_for('maintenance.task_detail', complaint_id=assignment.complaint.id) }}">Open <span aria-hidden="true">→</span></a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="admin-empty-state"><span aria-hidden="true">—</span><strong>No tasks assigned yet</strong><p>New tasks assigned by an administrator will appear here.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

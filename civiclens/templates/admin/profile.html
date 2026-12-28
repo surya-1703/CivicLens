@@ -1,0 +1,19 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Profile settings — CivicLens{% endblock %}
+
+{% block admin_content %}
+<header class="admin-page-heading">
+  <div><p class="admin-eyebrow">ACCOUNT <span>/</span> ADMINISTRATOR</p><h1>Profile settings</h1><p>Update the contact details associated with your administrator account.</p></div>
+</header>
+<section class="admin-panel admin-profile-panel">
+  <h2>Your profile</h2>
+  <form method="post" class="admin-profile-form">
+    {{ form.hidden_tag() }}
+    {% with field=form.full_name %}{% include "auth/_field.html" %}{% endwith %}
+    {% with field=form.phone %}{% include "auth/_field.html" %}{% endwith %}
+    <label class="admin-readonly-field"><span>Email address</span><strong>{{ current_user.email }}</strong><small>Contact an administrator to change the account email.</small></label>
+    {{ form.submit(class_="admin-button admin-button-primary") }}
+  </form>
+</section>
+{% endblock %}

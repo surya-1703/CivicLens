@@ -1,0 +1,32 @@
+{% extends "maintenance/base.html" %}
+
+{% block title %}Task history — CivicLens{% endblock %}
+
+{% block maintenance_content %}
+<header class="admin-page-heading">
+  <div><p class="admin-eyebrow">FIELD OPERATIONS <span>/</span> PAST WORK</p><h1>Task history</h1><p>Review completed, returned, rejected, and reassigned work previously handled by your team.</p></div>
+  <a class="admin-button admin-button-quiet" href="{{ url_for('maintenance.tasks') }}">Current tasks</a>
+</header>
+<section class="admin-panel admin-list-panel">
+  {% if assignments %}
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead><tr><th>Complaint</th><th>Category / location</th><th>Assigned</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          {% for assignment in assignments %}
+            <tr>
+              <td><span class="admin-complaint-link"><strong>{{ assignment.complaint.public_id }}</strong><span>{{ assignment.complaint.title }}</span></span></td>
+              <td><span class="admin-cell-primary">{{ assignment.complaint.category.name }}</span><small class="admin-cell-muted">{{ assignment.complaint.address }}</small></td>
+              <td>{{ assignment.assigned_at.strftime("%d %b %Y") }}</td>
+              <td><span class="status-badge status-{{ assignment.complaint.status }}">{{ status_labels.get(assignment.complaint.status, assignment.complaint.status|replace("_", " ")|title) }}</span></td>
+              <td><span class="admin-cell-muted">Closed or reassigned</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="admin-empty-state"><span aria-hidden="true">—</span><strong>No task history yet</strong><p>Past assignments will appear here when they are completed or reassigned.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

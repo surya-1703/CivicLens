@@ -1,0 +1,29 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Analytics — CivicLens{% endblock %}
+
+{% block admin_content %}
+<header class="admin-page-heading">
+  <div><p class="admin-eyebrow">INSIGHTS <span>/</span> COMPLAINT ACTIVITY</p><h1>Analytics</h1><p>A live snapshot of reports recorded in CivicLens.</p></div>
+</header>
+<section class="admin-stat-grid admin-analytics-stats" aria-label="Complaint statistics">
+  {% for key, label in (("total", "Total complaints"), ("new", "New"), ("under_review", "Under review"), ("verified", "Verified"), ("assigned", "Assigned"), ("in_progress", "In progress"), ("completed", "Completed"), ("rejected", "Rejected")) %}
+    <article class="admin-stat-card"><span>{{ label }}</span><strong>{{ statistics[key] }}</strong></article>
+  {% endfor %}
+</section>
+<section class="admin-panel admin-analytics-panel">
+  <div class="admin-panel-heading"><div><p class="admin-eyebrow">DISTRIBUTION</p><h2>Complaints by category</h2></div><span>{{ statistics.total }} total reports</span></div>
+  {% if category_statistics %}
+    <div class="admin-category-bars admin-analytics-bars">
+      {% for item in category_statistics %}
+        <div class="admin-category-row">
+          <div><span>{{ item.name }}</span><strong>{{ item.count }}</strong></div>
+          <span class="admin-bar-track"><span class="admin-bar-fill" style="width: {{ item.percent }}%"></span></span>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="admin-empty-state"><span aria-hidden="true">—</span><strong>No categories configured</strong><p>Category totals will appear after complaint categories are added.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

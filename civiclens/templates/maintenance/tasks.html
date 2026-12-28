@@ -1,0 +1,41 @@
+{% extends "maintenance/base.html" %}
+
+{% block title %}My tasks — CivicLens{% endblock %}
+
+{% block maintenance_content %}
+<header class="admin-page-heading">
+  <div><p class="admin-eyebrow">FIELD OPERATIONS <span>/</span> ASSIGNED WORK</p><h1>My tasks</h1><p>Search your current assignments and filter them by status or priority.</p></div>
+  <a class="admin-button admin-button-quiet" href="{{ url_for('maintenance.history') }}">Task history</a>
+</header>
+
+<form class="admin-filter-panel" method="get">
+  <label class="admin-search-field"><span>Search tasks</span><input type="search" name="q" value="{{ search }}" placeholder="Complaint ID, title, or location"></label>
+  <label><span>Status</span><select name="status"><option value="">All statuses</option>{% for value, label in status_labels.items() %}<option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label><span>Priority</span><select name="priority"><option value="">All priorities</option>{% for value in ("critical", "high", "medium", "low") %}<option value="{{ value }}" {% if priority_filter == value %}selected{% endif %}>{{ value|title }}</option>{% endfor %}</select></label>
+  <div class="admin-filter-actions"><button class="admin-button admin-button-primary" type="submit">Apply filters</button><a class="admin-button admin-button-quiet" href="{{ url_for('maintenance.tasks') }}">Clear</a></div>
+</form>
+
+<section class="admin-panel admin-list-panel">
+  {% if assignments %}
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead><tr><th>Complaint</th><th>Category / location</th><th>Priority</th><th>Assigned</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          {% for assignment in assignments %}
+            <tr>
+              <td><a class="admin-complaint-link" href="{{ url_for('maintenance.task_detail', complaint_id=assignment.complaint.id) }}"><strong>{{ assignment.complaint.public_id }}</strong><span>{{ assignment.complaint.title }}</span></a></td>
+              <td><span class="admin-cell-primary">{{ assignment.complaint.category.name }}</span><small class="admin-cell-muted">{{ assignment.complaint.address }}</small></td>
+              <td><span class="priority-badge priority-{{ assignment.complaint.priority }}">{{ assignment.complaint.priority|title }}</span></td>
+              <td>{{ assignment.assigned_at.strftime("%d %b %Y") }}</td>
+              <td><span class="status-badge status-{{ assignment.complaint.status }}">{{ status_labels[assignment.complaint.status] }}</span></td>
+              <td><a class="admin-row-link" href="{{ url_for('maintenance.task_detail', complaint_id=assignment.complaint.id) }}">Open <span aria-hidden="true">→</span></a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="admin-empty-state"><span aria-hidden="true">⌕</span><strong>No matching tasks</strong><p>Try another search or filter. New assignments will appear here.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

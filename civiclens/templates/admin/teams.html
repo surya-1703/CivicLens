@@ -1,0 +1,59 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Maintenance teams — CivicLens{% endblock %}
+
+{% block admin_content %}
+<header class="admin-page-heading">
+  <div><p class="admin-eyebrow">OPERATIONS <span>/</span> TEAM DIRECTORY</p><h1>Maintenance teams</h1><p>Manage the team accounts available for complaint assignments.</p></div>
+  <a class="admin-button admin-button-primary" href="{{ url_for('portals.create_maintenance_account') }}">Create team account <span aria-hidden="true">+</span></a>
+</header>
+<section class="admin-panel admin-list-panel">
+  {% if teams %}
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead><tr><th>Team member</th><th>Contact</th><th>Specialization</th><th>Assignments</th><th>Availability</th><th>Portal account</th><th>Account actions</th></tr></thead>
+        <tbody>
+          {% for team in teams %}
+            <tr>
+              <td><div class="admin-team-cell"><span class="team-avatar" aria-hidden="true">{{ team.name[:1]|upper }}</span><div><strong>{{ team.name }}</strong><small>{{ "Maintenance portal account" if team.user_id else "Team record" }}</small></div></div></td>
+              <td><span class="admin-cell-primary">{{ team.email or "No email on file" }}</span><small class="admin-cell-muted">{{ team.phone or "No phone on file" }}</small></td>
+              <td>{{ team.specialization.name if team.specialization else "All categories" }}</td>
+              <td>{{ team.assignments|length }}</td>
+              <td>{% if team.is_active and (not team.user or team.user.is_active) %}<span class="team-availability is-available">Available</span>{% else %}<span class="team-availability is-unavailable">Unavailable</span>{% endif %}</td>
+              <td>
+                {% if team.user %}
+                  <form method="post" action="{{ url_for('admin.update_team_account', team_id=team.id) }}">
+                    {{ account_forms[team.id].hidden_tag() }}
+                    {{ account_forms[team.id].submit(class_="admin-small-button", value="Deactivate login" if team.user.is_active else "Activate login") }}
+                  </form>
+                {% else %}
+                  <span class="admin-cell-muted">No login</span>
+                {% endif %}
+              </td>
+              <td class="team-account-actions">
+                <form method="post" action="{{ url_for('admin.update_team_availability', team_id=team.id) }}">
+                  {{ team_forms[team.id].hidden_tag() }}
+                  {{ team_forms[team.id].submit(class_="admin-small-button", value="Pause assignments" if team.is_active else "Allow assignments") }}
+                </form>
+                {% if team.user %}
+                  <details class="team-password-reset">
+                    <summary>Reset password</summary>
+                    <form method="post" action="{{ url_for('admin.reset_team_password', team_id=team.id) }}" class="team-password-form">
+                      {{ password_forms[team.id].hidden_tag() }}
+                      <label><span>{{ password_forms[team.id].password.label.text }}</span>{{ password_forms[team.id].password() }}</label>
+                      <label><span>{{ password_forms[team.id].confirm_password.label.text }}</span>{{ password_forms[team.id].confirm_password() }}</label>
+                      {{ password_forms[team.id].submit(class_="admin-small-button") }}
+                    </form>
+                  </details>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="admin-empty-state"><span aria-hidden="true">+</span><strong>No maintenance accounts yet</strong><p>Create an authorized maintenance account to make it available for assignments.</p><a class="admin-button admin-button-primary" href="{{ url_for('portals.create_maintenance_account') }}">Create maintenance account</a></div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}Upload too large — CivicLens{% endblock %}
+
+{% block content %}
+<section class="portal-section">
+  <div class="container portal-card">
+    <p class="auth-kicker">UPLOAD <span>/</span> FILE TOO LARGE</p>
+    <h1>That upload is too large.</h1>
+    <p class="portal-message">Please choose an image that is 5 MB or smaller and try again.</p>
+    <a class="primary-link" href="{{ url_for('reporting.new_report') }}">Return to your report <span aria-hidden="true">→</span></a>
+  </div>
+</section>
+{% endblock %}

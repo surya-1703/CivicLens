@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f8f7f2">
+    <meta name="description" content="CivicLens helps communities bring public space issues into focus and work toward better neighborhoods.">
+    <title>{% block title %}CivicLens — A clearer view of community needs{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block page_head %}{% endblock %}
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="{{ url_for('main.home') }}" aria-label="CivicLens home">
+          <span class="brand-mark" aria-hidden="true"><span></span></span>
+          <span>Civic<span class="brand-light">Lens</span></span>
+        </a>
+        {% if current_user.is_authenticated %}
+          <nav class="main-nav" aria-label="Account navigation">
+            {% if current_user.role != "admin" %}
+              <a href="{{ url_for('portals.portal') }}">My portal</a>
+            {% endif %}
+            {% if current_user.role == "citizen" %}
+              <a href="{{ url_for('reporting.my_reports') }}">My reports</a>
+              <a href="{{ url_for('maps.map_page') }}">Community map</a>
+              <a href="{{ url_for('portals.citizen_profile') }}">My profile</a>
+            {% elif current_user.role == "maintenance_team" %}
+              <a href="{{ url_for('maps.map_page') }}">Complaint map</a>
+            {% elif current_user.role == "admin" %}
+              <a href="{{ url_for('admin.dashboard') }}">Admin workspace</a>
+            {% endif %}
+          </nav>
+          <form class="header-logout" action="{{ url_for('auth.logout') }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="header-link" type="submit">Sign out</button>
+          </form>
+        {% else %}
+          <nav class="main-nav" aria-label="Main navigation">
+            <a href="{{ url_for('main.home') }}#how-it-works">How it works</a>
+            <a href="{{ url_for('main.home') }}#our-purpose">Our purpose</a>
+          </nav>
+          <div class="header-auth-links">
+            <a class="header-signin" href="{{ url_for('auth.portal_selection') }}">Sign in</a>
+            <a class="header-link" href="{{ url_for('auth.citizen_register') }}">
+              Create account <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+        {% endif %}
+      </div>
+    </header>
+
+    <main id="main-content">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <a class="brand footer-brand" href="{{ url_for('main.home') }}">
+          <span class="brand-mark" aria-hidden="true"><span></span></span>
+          <span>Civic<span class="brand-light">Lens</span></span>
+        </a>
+        <p>Made for communities that care about where they live.</p>
+        <span class="footer-note">A community-first project</span>
+      </div>
+    </footer>
+    {% block page_scripts %}{% endblock %}
+    <script src="{{ url_for('static', filename='js/auth.js') }}" defer></script>
+  </body>
+</html>

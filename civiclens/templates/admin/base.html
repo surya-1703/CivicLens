@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="admin-workspace">
+  <aside class="admin-sidebar" aria-label="Admin navigation">
+    <div class="admin-sidebar-heading">
+      <span class="admin-sidebar-kicker">CIVICLENS / OPERATIONS</span>
+      <strong>Admin workspace</strong>
+    </div>
+    <nav class="admin-sidebar-nav">
+      <a class="{% if request.endpoint == 'admin.dashboard' %}is-active{% endif %}" href="{{ url_for('admin.dashboard') }}">
+        <span aria-hidden="true">01</span> Dashboard
+      </a>
+      <a class="{% if request.endpoint == 'maps.map_page' %}is-active{% endif %}" href="{{ url_for('maps.map_page') }}">
+        <span aria-hidden="true">02</span> Complaint map
+      </a>
+      <a class="{% if request.endpoint == 'admin.complaints' %}is-active{% endif %}" href="{{ url_for('admin.complaints') }}">
+        <span aria-hidden="true">03</span> All complaints
+      </a>
+      <a class="{% if request.endpoint == 'admin.pending_verification' %}is-active{% endif %}" href="{{ url_for('admin.pending_verification') }}">
+        <span aria-hidden="true">04</span> Pending verification
+      </a>
+      <a class="{% if request.endpoint == 'admin.completion_requests' %}is-active{% endif %}" href="{{ url_for('admin.completion_requests') }}">
+        <span aria-hidden="true">05</span> Completion requests
+      </a>
+      <a class="{% if request.endpoint in ('admin.maintenance_teams', 'admin.update_team_availability', 'admin.update_team_account', 'admin.reset_team_password') %}is-active{% endif %}" href="{{ url_for('admin.maintenance_teams') }}">
+        <span aria-hidden="true">06</span> Maintenance teams
+      </a>
+      <a class="{% if request.endpoint == 'admin.assignments' %}is-active{% endif %}" href="{{ url_for('admin.assignments') }}">
+        <span aria-hidden="true">07</span> Assignments
+      </a>
+      <a class="{% if request.endpoint == 'admin.analytics' %}is-active{% endif %}" href="{{ url_for('admin.analytics') }}">
+        <span aria-hidden="true">08</span> Analytics
+      </a>
+      <a class="{% if request.endpoint == 'admin.profile' %}is-active{% endif %}" href="{{ url_for('admin.profile') }}">
+        <span aria-hidden="true">09</span> Profile settings
+      </a>
+    </nav>
+    <div class="admin-sidebar-user">
+      <span class="admin-avatar" aria-hidden="true">{{ current_user.full_name[:1]|upper }}</span>
+      <span><strong>{{ current_user.full_name }}</strong><small>Administrator</small></span>
+    </div>
+    <form action="{{ url_for('auth.logout') }}" method="post" class="admin-sidebar-logout">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit"><span aria-hidden="true">↗</span> Log out</button>
+    </form>
+  </aside>
+  <div class="admin-main">
+    <div class="admin-content">
+      {% include "auth/_messages.html" %}
+      {% block admin_content %}{% endblock %}
+    </div>
+  </div>
+</section>
+{% endblock %}

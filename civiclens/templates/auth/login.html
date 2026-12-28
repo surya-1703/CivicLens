@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}{{ portal.title }} — CivicLens{% endblock %}
+
+{% block content %}
+<section class="auth-section auth-section-compact">
+  <div class="auth-shell">
+    <aside class="auth-aside">
+      <a class="auth-back" href="{{ url_for('auth.portal_selection') }}">← All login portals</a>
+      <div class="auth-aside-copy">
+        <span class="auth-aside-index">CIVICLENS / {{ portal.kicker }}</span>
+        <h1>{{ portal.headline }}</h1>
+        <p>{{ portal.description }}</p>
+        <div class="auth-steps" aria-label="Sign in steps">
+          <span class="auth-step active"><i>1</i> Sign in</span>
+          <span class="auth-step"><i>2</i> Your portal</span>
+        </div>
+      </div>
+      <span class="auth-aside-note">{{ portal.label|upper }} / CIVICLENS</span>
+    </aside>
+    <div class="auth-panel auth-login-panel">
+      <div class="auth-panel-heading">
+        <p class="auth-kicker">{{ portal.kicker }}</p>
+        <h2>{{ portal.title }}</h2>
+        <p>Enter your email and password to continue.</p>
+      </div>
+      {% include "auth/_messages.html" %}
+      <form class="auth-form" method="post">
+        {{ form.hidden_tag() }}
+        {% with field=form.email %}{% include "auth/_field.html" %}{% endwith %}
+        {% with field=form.password, password=true %}{% include "auth/_field.html" %}{% endwith %}
+        {{ form.submit(class_="auth-submit") }}
+      </form>
+      {% if portal.role == "citizen" %}
+        <p class="auth-switch">New to CivicLens? <a href="{{ url_for('auth.citizen_register') }}">Create a citizen account</a></p>
+        <p class="auth-privacy">Public sign-up is for citizens only.</p>
+      {% elif portal.role == "admin" %}
+        <p class="auth-privacy">Admin access is limited to authorized accounts. Public admin sign-up is not available.</p>
+      {% else %}
+        <p class="auth-privacy">Maintenance accounts are created by a CivicLens administrator.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

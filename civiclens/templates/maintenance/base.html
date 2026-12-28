@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="admin-workspace">
+  <aside class="admin-sidebar" aria-label="Maintenance navigation">
+    <div class="admin-sidebar-heading">
+      <span class="admin-sidebar-kicker">CIVICLENS / FIELD OPERATIONS</span>
+      <strong>Maintenance workspace</strong>
+    </div>
+    <nav class="admin-sidebar-nav">
+      <a class="{% if request.endpoint == 'maintenance.dashboard' %}is-active{% endif %}" href="{{ url_for('maintenance.dashboard') }}"><span aria-hidden="true">01</span> Dashboard</a>
+      <a class="{% if request.endpoint == 'maps.map_page' %}is-active{% endif %}" href="{{ url_for('maps.map_page') }}"><span aria-hidden="true">02</span> Complaint map</a>
+      <a class="{% if request.endpoint in ('maintenance.tasks', 'maintenance.task_detail') %}is-active{% endif %}" href="{{ url_for('maintenance.tasks') }}"><span aria-hidden="true">03</span> My tasks</a>
+      <a class="{% if request.endpoint == 'maintenance.history' %}is-active{% endif %}" href="{{ url_for('maintenance.history') }}"><span aria-hidden="true">04</span> Task history</a>
+      <a class="{% if request.endpoint == 'maintenance.profile' %}is-active{% endif %}" href="{{ url_for('maintenance.profile') }}"><span aria-hidden="true">05</span> Profile settings</a>
+    </nav>
+    <div class="admin-sidebar-user">
+      <span class="admin-avatar" aria-hidden="true">{{ current_user.full_name[:1]|upper }}</span>
+      <span><strong>{{ current_user.full_name }}</strong><small>Maintenance team</small></span>
+    </div>
+    <form action="{{ url_for('auth.logout') }}" method="post" class="admin-sidebar-logout">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit"><span aria-hidden="true">↗</span> Log out</button>
+    </form>
+  </aside>
+  <div class="admin-main">
+    <div class="admin-content">
+      {% include "auth/_messages.html" %}
+      {% block maintenance_content %}{% endblock %}
+    </div>
+  </div>
+</section>
+{% endblock %}

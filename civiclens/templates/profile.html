@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Your profile — CivicLens{% endblock %}
+
+{% block content %}
+<section class="portal-section">
+  <div class="container profile-card">
+    <a class="profile-back" href="{{ url_for('portals.citizen_portal') }}">← Your citizen portal</a>
+    <div class="auth-panel-heading">
+      <p class="auth-kicker">YOUR ACCOUNT <span>/</span> PROFILE</p>
+      <h1>Manage your profile</h1>
+      <p>Keep your contact details up to date.</p>
+    </div>
+    {% include "auth/_messages.html" %}
+    <form class="auth-form profile-form" method="post" novalidate>
+      {{ form.hidden_tag() }}
+      <div class="form-field">
+        <label for="profile-email">Email address</label>
+        <input class="form-input" id="profile-email" type="email" value="{{ current_user.email }}" disabled>
+        <p class="field-hint">Email changes are not available yet.</p>
+      </div>
+      {% with field=form.full_name %}{% include "auth/_field.html" %}{% endwith %}
+      {% with field=form.phone %}{% include "auth/_field.html" %}{% endwith %}
+      {{ form.submit(class_="auth-submit") }}
+    </form>
+  </div>
+</section>
+{% endblock %}

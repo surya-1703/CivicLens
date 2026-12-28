@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Complaint map — CivicLens{% endblock %}
+
+{% block page_head %}
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  crossorigin=""
+>
+{% endblock %}
+
+{% block content %}
+<section class="complaint-map-section">
+  <div class="container complaint-map-container">
+    <header class="map-page-heading">
+      <div>
+        <p class="auth-kicker">CIVICLENS <span>/</span> COMMUNITY MAP</p>
+        <h1>Public issues, on the map.</h1>
+        <p>Explore reported problems by location and follow their progress. Only reports with valid map coordinates are shown.</p>
+      </div>
+      <span id="complaint-map-results" class="map-results-count" aria-live="polite"></span>
+    </header>
+
+    <form id="complaint-map-filters" class="map-filter-panel" method="get">
+      <label>
+        <span>Category</span>
+        <select name="category">
+          <option value="">All categories</option>
+          {% for category in categories %}
+            <option value="{{ category.id }}" {% if current_filters.category == category.id|string %}selected{% endif %}>{{ category.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>Status</span>
+        <select name="status">
+          <option value="">All statuses</option>
+          {% for value, label in statuses.items() %}
+            <option value="{{ value }}" {% if current_filters.status == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>Priority</span>
+        <select name="priority">
+          <option value="">All priorities</option>
+          {% for value in priorities %}
+            <option value="{{ value }}" {% if current_filters.priority == value %}selected{% endif %}>{{ value|title }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>From date</span>
+        <input type="date" name="from_date" value="{{ current_filters.from_date }}">
+      </label>
+      <label>
+        <span>To date</span>
+        <input type="date" name="to_date" value="{{ current_filters.to_date }}">
+      </label>
+      <div class="map-filter-actions">
+        <button class="admin-button admin-button-primary" type="submit">Apply filters</button>
+        <button class="admin-button admin-button-quiet" id="clear-map-filters" type="button">Clear</button>
+      </div>
+    </form>
+
+    <p id="complaint-map-message" class="map-live-message" role="status" aria-live="polite">Loading complaint locations…</p>
+    <div class="complaint-map-card">
+      <div
+        id="complaint-map"
+        class="complaint-map"
+        data-endpoint="{{ url_for('maps.map_data') }}"
+        aria-label="Map of public complaint locations"
+        role="region"
+      ></div>
+      <div id="complaint-map-fallback" class="map-fallback" hidden>
+        The interactive map could not load. Please check your connection and try again.
+      </div>
+    </div>
+
+    <section class="map-legend-panel" aria-labelledby="map-legend-heading">
+      <div>
+        <p class="map-section-label">MAP KEY</p>
+        <h2 id="map-legend-heading">Complaint status</h2>
+      </div>
+      <ul class="map-legend-list">
+        {% for status, label in statuses.items() %}
+          <li><span class="map-legend-dot marker-{{ status|replace('_', '-') }}" aria-hidden="true"></span>{{ label }}</li>
+        {% endfor %}
+      </ul>
+      <p class="map-privacy-note">Map popups contain public complaint summaries only. Private citizen contact details are never included.</p>
+    </section>
+  </div>
+</section>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+<script src="{{ url_for('static', filename='js/complaint_map.js') }}" defer></script>
+{% endblock %}

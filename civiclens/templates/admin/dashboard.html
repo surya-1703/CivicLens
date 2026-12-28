@@ -1,0 +1,72 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Admin dashboard — CivicLens{% endblock %}
+
+{% block admin_content %}
+<header class="admin-page-heading">
+  <div>
+    <p class="admin-eyebrow">OVERVIEW <span>/</span> COMMUNITY REPORTS</p>
+    <h1>Good day, {{ current_user.full_name.split()[0] }}.</h1>
+    <p>Review incoming concerns and follow the work happening across your community.</p>
+  </div>
+  <a class="admin-button admin-button-primary" href="{{ url_for('admin.complaints') }}">Manage complaints <span aria-hidden="true">→</span></a>
+</header>
+
+<section class="admin-stat-grid" aria-label="Complaint statistics">
+  <article class="admin-stat-card stat-total"><span>Total complaints</span><strong>{{ statistics.total }}</strong><small>All reports received</small></article>
+  <article class="admin-stat-card"><span>New complaints</span><strong>{{ statistics.new }}</strong><small>Awaiting first review</small></article>
+  <article class="admin-stat-card"><span>Under review</span><strong>{{ statistics.under_review }}</strong><small>Being assessed</small></article>
+  <article class="admin-stat-card"><span>Verified</span><strong>{{ statistics.verified }}</strong><small>Ready for assignment</small></article>
+  <article class="admin-stat-card"><span>Assigned</span><strong>{{ statistics.assigned }}</strong><small>With a maintenance team</small></article>
+  <article class="admin-stat-card"><span>In progress</span><strong>{{ statistics.in_progress }}</strong><small>Work underway</small></article>
+  <article class="admin-stat-card"><span>Completion requests</span><strong>{{ statistics.completion_requests }}</strong><small><a href="{{ url_for('admin.completion_requests') }}">Review team submissions →</a></small></article>
+  <article class="admin-stat-card"><span>Completed</span><strong>{{ statistics.completed }}</strong><small>Resolved or completed</small></article>
+  <article class="admin-stat-card"><span>Rejected</span><strong>{{ statistics.rejected }}</strong><small>Not approved for action</small></article>
+  <article class="admin-stat-card"><span>Delayed reports</span><strong>{{ statistics.delayed }}</strong><small><a href="{{ url_for('admin.complaints', delayed='1') }}">Open unresolved for {{ delay_days }}+ days →</a></small></article>
+</section>
+
+<div class="admin-dashboard-grid">
+  <section class="admin-panel admin-recent-panel">
+    <div class="admin-panel-heading">
+      <div><p class="admin-eyebrow">LATEST ACTIVITY</p><h2>Recent complaints</h2></div>
+      <a class="admin-text-link" href="{{ url_for('admin.complaints') }}">View all <span aria-hidden="true">→</span></a>
+    </div>
+    {% if recent_complaints %}
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Complaint</th><th>Citizen</th><th>Status</th><th>Received</th><th></th></tr></thead>
+          <tbody>
+            {% for complaint in recent_complaints %}
+              <tr>
+                <td><a class="admin-complaint-link" href="{{ url_for('admin.complaint_detail', complaint_id=complaint.id) }}"><strong>{{ complaint.public_id }}</strong><span>{{ complaint.title }}</span></a></td>
+                <td>{{ complaint.reporter.full_name }}</td>
+                <td><span class="status-badge status-{{ complaint.status }}">{{ status_labels[complaint.status] }}</span></td>
+                <td>{{ complaint.created_at.strftime("%d %b %Y") }}</td>
+                <td><a class="admin-row-link" href="{{ url_for('admin.complaint_detail', complaint_id=complaint.id) }}" aria-label="Open {{ complaint.public_id }}">→</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="admin-empty-state"><span aria-hidden="true">—</span><strong>No complaints yet</strong><p>Citizen reports will appear here when submitted.</p></div>
+    {% endif %}
+  </section>
+
+  <section class="admin-panel admin-category-panel">
+    <div class="admin-panel-heading"><div><p class="admin-eyebrow">REPORT BREAKDOWN</p><h2>By category</h2></div><a class="admin-text-link" href="{{ url_for('admin.analytics') }}">Analytics <span aria-hidden="true">→</span></a></div>
+    {% if category_statistics %}
+      <div class="admin-category-bars">
+        {% for item in category_statistics %}
+          <div class="admin-category-row">
+            <div><span>{{ item.name }}</span><strong>{{ item.count }}</strong></div>
+            <span class="admin-bar-track"><span class="admin-bar-fill" style="width: {{ item.percent }}%"></span></span>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="admin-empty-state"><span aria-hidden="true">—</span><strong>No categories configured</strong><p>Category totals will appear after complaint categories are added.</p></div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

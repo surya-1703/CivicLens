@@ -1,0 +1,14 @@
+<div class="form-field{% if field.errors %} has-error{% endif %}">
+  {{ field.label }}
+  <div class="input-wrap">
+    {{ field(class_="form-input") }}
+    {% if password %}
+      <button class="password-toggle" type="button" data-password-toggle aria-label="Show {{ field.label.text|lower }}">Show</button>
+    {% endif %}
+  </div>
+  {% if field.errors %}
+    {% for error in field.errors %}
+      <p class="field-error">{{ error }}</p>
+    {% endfor %}
+  {% endif %}
+</div>

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}{{ complaint.public_id }} — CivicLens{% endblock %}
+
+{% block content %}
+<section class="report-section">
+  <div class="container complaint-detail-container">
+    <a class="report-back" href="{{ url_for('reporting.my_reports') }}">← Back to my reports</a>
+    {% include "auth/_messages.html" %}
+
+    <header class="complaint-detail-heading">
+      <div>
+        <p class="auth-kicker">YOUR REPORT <span>/</span> {{ complaint.public_id }}</p>
+        <h1>{{ complaint.title }}</h1>
+      </div>
+      <span class="status-badge status-{{ complaint.status }}">{{ complaint.status|replace("_", " ")|title }}</span>
+    </header>
+
+    <div class="complaint-detail-grid">
+      <article class="detail-card complaint-information">
+        <p class="report-section-label"><span>01</span> REPORT DETAILS</p>
+        <dl class="complaint-facts">
+          <div><dt>Category</dt><dd>{{ complaint.category.name }}</dd></div>
+          <div><dt>Submitted</dt><dd>{{ complaint.created_at.strftime("%d %B %Y, %I:%M %p") }}</dd></div>
+          <div><dt>Location</dt><dd>{{ complaint.address }}</dd></div>
+          {% if complaint.latitude is not none and complaint.longitude is not none %}
+            <div><dt>Map coordinates</dt><dd>{{ "%.6f"|format(complaint.latitude) }}, {{ "%.6f"|format(complaint.longitude) }}</dd></div>
+          {% endif %}
+        </dl>
+        <h2>What you reported</h2>
+        <p class="detail-description">{{ complaint.description }}</p>
+      </article>
+
+      {% if complaint.image_filename %}
+        <figure class="detail-card complaint-photo-card">
+          <p class="report-section-label"><span>02</span> ATTACHED PHOTOGRAPH</p>
+          <img
+            class="complaint-detail-photo"
+            src="{{ url_for('reporting.complaint_photo', complaint_id=complaint.id) }}"
+            alt="Photograph attached to report {{ complaint.public_id }}"
+          >
+        </figure>
+      {% endif %}
+
+      <article class="detail-card status-history-card">
+        <p class="report-section-label"><span>03</span> COMPLAINT TIMELINE</p>
+        {% if timeline %}
+          <ol class="status-timeline">
+            {% for entry in timeline %}
+              <li>
+                <span class="timeline-dot"></span>
+                <div>
+                  <strong>{{ entry.label }}</strong>
+                  <time>{{ entry.occurred_at.strftime("%d %b %Y, %I:%M %p") }}</time>
+                  {% if entry.actor %}<small>Updated by {{ entry.actor }}</small>{% endif %}
+                  {% if entry.note %}<p>{{ entry.note }}</p>{% endif %}
+                  {% if entry.photos %}
+                    <div class="tracking-event-photos">
+                      {% for photo in entry.photos %}
+                        <a href="{{ url_for('reporting.shared_update_photo', complaint_id=complaint.id, photo_id=photo.id) }}" target="_blank" rel="noopener">
+                          <img src="{{ url_for('reporting.shared_update_photo', complaint_id=complaint.id, photo_id=photo.id) }}" alt="Work evidence shared for {{ complaint.public_id }}">
+                        </a>
+                      {% endfor %}
+                    </div>
+                  {% endif %}
+                </div>
+              </li>
+            {% endfor %}
+          </ol>
+        {% else %}
+          <p class="history-empty">Status updates will appear here.</p>
+        {% endif %}
+      </article>
+    </div>
+  </div>
+</section>
+{% endblock %}

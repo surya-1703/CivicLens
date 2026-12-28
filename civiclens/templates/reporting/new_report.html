@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}Report a problem — CivicLens{% endblock %}
+
+{% block page_head %}
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  crossorigin=""
+>
+{% endblock %}
+
+{% block content %}
+<section class="report-section">
+  <div class="container report-container">
+    <a class="report-back" href="{{ url_for('portals.citizen_portal') }}">← Back to your dashboard</a>
+    <header class="report-page-heading">
+      <p class="auth-kicker">CITIZEN PORTAL <span>/</span> NEW REPORT</p>
+      <h1>Report a problem</h1>
+      <p>Tell us what needs attention. Add what you know, and skip anything you are unsure about.</p>
+    </header>
+
+    <div class="report-layout">
+      <aside class="report-guide" aria-label="Report steps">
+        <p class="report-guide-title">A few simple steps</p>
+        <ol>
+          <li class="current"><span>1</span><div><strong>Describe the issue</strong><small>What is happening?</small></div></li>
+          <li><span>2</span><div><strong>Tell us where</strong><small>Address or map pin</small></div></li>
+          <li><span>3</span><div><strong>Add a photo</strong><small>Optional, if available</small></div></li>
+        </ol>
+        <p class="report-guide-note">Your report is private to your account and visible to authorized CivicLens staff.</p>
+      </aside>
+
+      <div class="report-form-card">
+        {% include "auth/_messages.html" %}
+        <form class="report-form" method="post" enctype="multipart/form-data">
+          {{ form.hidden_tag() }}
+
+          <div class="report-form-section">
+            <p class="report-section-label"><span>01</span> ABOUT THE ISSUE</p>
+            <div class="report-field">
+              {{ form.title.label }}
+              {{ form.title(class_="form-input", placeholder="For example: Pothole on Oak Street") }}
+              {% for error in form.title.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+            <div class="report-field">
+              {{ form.category_id.label }}
+              {{ form.category_id(class_="form-input report-select") }}
+              {% for error in form.category_id.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+            <div class="report-field">
+              {{ form.description.label }}
+              {{ form.description(class_="form-input report-textarea", placeholder="Describe what you noticed and how it affects the area.") }}
+              <span class="report-field-hint">A few clear details help others understand the issue.</span>
+              {% for error in form.description.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+          </div>
+
+          <div class="report-form-section">
+            <p class="report-section-label"><span>02</span> WHERE IS IT?</p>
+            <div class="report-field">
+              {{ form.address.label }}
+              {{ form.address(class_="form-input") }}
+              {% for error in form.address.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+            <div class="map-instructions">
+              <strong>Optional: pin the location on the map</strong>
+              <span>Click the map to mark the spot. You can also enter coordinates below. Device location is never requested.</span>
+            </div>
+            <div id="report-map" class="report-map" role="application" aria-label="Optional map location selector"></div>
+            <p id="map-fallback" class="map-fallback" hidden>The map could not load. You can still enter the address and coordinates manually.</p>
+            <div class="coordinate-grid">
+              <div class="report-field">
+                {{ form.latitude.label }}
+                {{ form.latitude(class_="form-input", id="report-latitude") }}
+                {% for error in form.latitude.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+              </div>
+              <div class="report-field">
+                {{ form.longitude.label }}
+                {{ form.longitude(class_="form-input", id="report-longitude") }}
+                {% for error in form.longitude.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+              </div>
+            </div>
+            <button class="map-clear" id="clear-map-location" type="button">Clear map location</button>
+          </div>
+
+          <div class="report-form-section">
+            <p class="report-section-label"><span>03</span> ADD A PHOTOGRAPH</p>
+            <div class="report-field">
+              {{ form.photo.label }}
+              {{ form.photo(class_="form-input report-file", id="report-photo", accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp", **{"data-max-bytes": max_image_size}) }}
+              <span class="report-field-hint">Optional. JPG, PNG, or WEBP, up to 5 MB.</span>
+              <p class="field-error" id="photo-error" aria-live="polite"></p>
+              {% for error in form.photo.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+            <div class="photo-preview" id="photo-preview" hidden>
+              <img id="photo-preview-image" alt="Preview of the selected photograph">
+              <span id="photo-preview-name"></span>
+              <button id="remove-photo" class="map-clear" type="button">Remove photo</button>
+            </div>
+          </div>
+
+          <div class="report-submit-row">
+            <p>Your report will be saved to your account so you can follow its status.</p>
+            {{ form.submit(class_="auth-submit report-submit") }}
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+<script src="{{ url_for('static', filename='js/reporting.js') }}" defer></script>
+{% endblock %}

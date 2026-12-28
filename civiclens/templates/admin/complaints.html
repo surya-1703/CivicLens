@@ -1,0 +1,57 @@
+{% extends "admin/base.html" %}
+
+{% block title %}{% if pending_verification %}Pending verification{% else %}All complaints{% endif %} — CivicLens{% endblock %}
+
+{% block admin_content %}
+<header class="admin-page-heading">
+  <div>
+    <p class="admin-eyebrow">COMPLAINTS <span>/</span> {% if pending_verification %}REVIEW QUEUE{% else %}ALL REPORTS{% endif %}</p>
+    <h1>{% if pending_verification %}Pending verification{% else %}All complaints{% endif %}</h1>
+    <p>{% if pending_verification %}Review new reports and decide which need action.{% else %}Search, filter, and review citizen-submitted reports.{% endif %}</p>
+  </div>
+  <span class="admin-result-count">{{ complaints.total }} {{ "item" if complaints.total == 1 else "items" }}</span>
+</header>
+
+<form class="admin-filter-panel" method="get">
+  <label class="admin-search-field"><span>Search complaints</span><input type="search" name="q" value="{{ search }}" placeholder="ID, title, location, or citizen"></label>
+  <label><span>Status</span><select name="status"><option value="">All statuses</option>{% for value, label in statuses.items() %}<option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label><span>Category</span><select name="category"><option value="">All categories</option>{% for category in categories %}<option value="{{ category.id }}" {% if category_filter == category.id|string %}selected{% endif %}>{{ category.name }}</option>{% endfor %}</select></label>
+  <label><span>Priority</span><select name="priority"><option value="">All priorities</option>{% for value in ("critical", "high", "medium", "low") %}<option value="{{ value }}" {% if priority_filter == value %}selected{% endif %}>{{ value|title }}</option>{% endfor %}</select></label>
+  <label><span>Delay</span><select name="delayed"><option value="">All ages</option><option value="1" {% if delayed_filter == "1" %}selected{% endif %}>Unresolved for {{ delay_days }}+ days</option></select></label>
+  <label><span>Sort by</span><select name="sort">{% for value, label in (("newest", "Newest first"), ("oldest", "Oldest first"), ("priority", "Priority"), ("status", "Status"), ("title", "Title")) %}<option value="{{ value }}" {% if sort == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <div class="admin-filter-actions"><button class="admin-button admin-button-primary" type="submit">Apply filters</button><a class="admin-button admin-button-quiet" href="{{ request.path }}">Clear</a></div>
+</form>
+
+<section class="admin-panel admin-list-panel">
+  {% if complaints.items %}
+    <div class="admin-table-wrap">
+      <table class="admin-table admin-complaints-table">
+        <thead><tr><th>Complaint</th><th>Citizen</th><th>Category / location</th><th>Submitted</th><th>Status</th><th>Priority</th><th>Delay</th><th></th></tr></thead>
+        <tbody>
+          {% for complaint in complaints.items %}
+            <tr>
+              <td><a class="admin-complaint-link" href="{{ url_for('admin.complaint_detail', complaint_id=complaint.id) }}"><strong>{{ complaint.public_id }}</strong><span>{{ complaint.title }}</span></a></td>
+              <td><span class="admin-cell-primary">{{ complaint.reporter.full_name }}</span><small class="admin-cell-muted">{{ complaint.reporter.email }}</small></td>
+              <td><span class="admin-cell-primary">{{ complaint.category.name }}</span><small class="admin-cell-muted">{{ complaint.address }}</small></td>
+              <td>{{ complaint.created_at.strftime("%d %b %Y") }}</td>
+              <td><span class="status-badge status-{{ complaint.status }}">{{ complaint.status|replace("_", " ")|title }}</span></td>
+              <td><span class="priority-badge priority-{{ complaint.priority }}">{{ complaint.priority|title }}</span></td>
+              <td>{% if complaint.created_at < delayed_cutoff and complaint.status not in ("resolved", "completed", "rejected") %}<span class="admin-delay-badge">{{ delay_days }}+ days</span>{% else %}<span class="admin-cell-muted">—</span>{% endif %}</td>
+              <td><a class="admin-row-link" href="{{ url_for('admin.complaint_detail', complaint_id=complaint.id) }}">Open <span aria-hidden="true">→</span></a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="admin-empty-state"><span aria-hidden="true">⌕</span><strong>No matching complaints</strong><p>Try changing your filters, or check back when new reports arrive.</p></div>
+  {% endif %}
+  {% if complaints.pages > 1 %}
+    <nav class="admin-pagination" aria-label="Complaint pages">
+      {% if complaints.has_prev %}<a href="{{ url_for(request.endpoint, page=complaints.prev_num, q=search, status=status_filter, category=category_filter, priority=priority_filter, delayed=delayed_filter, sort=sort) }}">← Previous</a>{% else %}<span></span>{% endif %}
+      <span>Page {{ complaints.page }} of {{ complaints.pages }}</span>
+      {% if complaints.has_next %}<a href="{{ url_for(request.endpoint, page=complaints.next_num, q=search, status=status_filter, category=category_filter, priority=priority_filter, delayed=delayed_filter, sort=sort) }}">Next →</a>{% else %}<span></span>{% endif %}
+    </nav>
+  {% endif %}
+</section>
+{% endblock %}

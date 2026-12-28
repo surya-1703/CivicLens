@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}{{ heading }} — CivicLens{% endblock %}
+
+{% block content %}
+<section class="portal-section">
+  <div class="container portal-card">
+    <p class="auth-kicker">{{ role_label|upper }} PORTAL</p>
+    <h1>{{ heading }}</h1>
+    {% include "auth/_messages.html" %}
+    <p class="portal-welcome">Welcome, {{ current_user.full_name }}.</p>
+    <p class="portal-message">{{ message }}</p>
+    {% if current_user.role == "citizen" %}
+      <a class="primary-link" href="{{ url_for('reporting.new_report') }}">Report a problem <span aria-hidden="true">→</span></a>
+      <div class="dashboard-stats" aria-label="Report statistics">
+        <article class="stat-card">
+          <span>Total reports</span>
+          <strong>{{ statistics.total }}</strong>
+        </article>
+        <article class="stat-card">
+          <span>Submitted</span>
+          <strong>{{ statistics.submitted }}</strong>
+        </article>
+        <article class="stat-card">
+          <span>In progress</span>
+          <strong>{{ statistics.in_progress }}</strong>
+        </article>
+        <article class="stat-card">
+          <span>Resolved</span>
+          <strong>{{ statistics.resolved }}</strong>
+        </article>
+      </div>
+      <div class="dashboard-recent-heading">
+        <h2>Recent reports</h2>
+        <a href="{{ url_for('reporting.my_reports') }}">View all reports</a>
+      </div>
+      {% if recent_complaints %}
+        <div class="dashboard-report-list">
+          {% for complaint in recent_complaints %}
+            <a class="dashboard-report-row" href="{{ url_for('reporting.complaint_detail', complaint_id=complaint.id) }}">
+              <span class="dashboard-report-copy">
+                <strong>{{ complaint.title }}</strong>
+                <small>{{ complaint.public_id }} · {{ complaint.category.name }} · {{ complaint.created_at.strftime("%d %b %Y") }}</small>
+              </span>
+              <span class="status-badge status-{{ complaint.status }}">{{ complaint.status|replace("_", " ")|title }}</span>
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="dashboard-empty">
+          <p>You have not submitted a report yet.</p>
+          <span>When you report a neighborhood issue, you can track its progress here.</span>
+        </div>
+      {% endif %}
+      <a class="profile-back dashboard-profile-link" href="{{ url_for('portals.citizen_profile') }}">Manage your profile</a>
+    {% elif current_user.role == "admin" %}
+      <a class="primary-link" href="{{ url_for('portals.create_maintenance_account') }}">Create a maintenance account <span aria-hidden="true">→</span></a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

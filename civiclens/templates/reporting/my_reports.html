@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}My reports — CivicLens{% endblock %}
+
+{% block content %}
+<section class="report-section">
+  <div class="container reports-container">
+    <a class="report-back" href="{{ url_for('portals.citizen_portal') }}">← Back to your dashboard</a>
+    <header class="report-page-heading reports-page-heading">
+      <div>
+        <p class="auth-kicker">CITIZEN PORTAL <span>/</span> YOUR REPORTS</p>
+        <h1>My reports</h1>
+        <p>Follow the reports you have submitted to CivicLens.</p>
+      </div>
+      <a class="primary-link" href="{{ url_for('reporting.new_report') }}">Report a problem <span aria-hidden="true">→</span></a>
+    </header>
+
+    {% if complaints %}
+      <div class="reports-list">
+        {% for complaint in complaints %}
+          <article class="report-list-card">
+            {% if complaint.image_filename %}
+              <img class="report-list-photo" src="{{ url_for('reporting.complaint_photo', complaint_id=complaint.id) }}" alt="Photo attached to {{ complaint.title }}">
+            {% else %}
+              <div class="report-list-photo report-list-photo-empty" aria-hidden="true">CL</div>
+            {% endif %}
+            <div class="report-list-main">
+              <div class="report-list-meta">
+                <span>{{ complaint.public_id }}</span>
+                <span>{{ complaint.category.name }}</span>
+                <span>{{ complaint.created_at.strftime("%d %b %Y") }}</span>
+              </div>
+              <h2><a href="{{ url_for('reporting.complaint_detail', complaint_id=complaint.id) }}">{{ complaint.title }}</a></h2>
+              <p>{{ complaint.address }}</p>
+            </div>
+            <span class="status-badge status-{{ complaint.status }}">{{ complaint.status|replace("_", " ")|title }}</span>
+            <a class="report-card-open" href="{{ url_for('reporting.complaint_detail', complaint_id=complaint.id) }}">View details <span aria-hidden="true">→</span></a>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="reports-empty">
+        <span class="empty-report-icon" aria-hidden="true">+</span>
+        <h2>No reports yet</h2>
+        <p>When you notice a problem in your neighborhood, share a few details and we’ll keep your report here.</p>
+        <a class="primary-link" href="{{ url_for('reporting.new_report') }}">Report your first problem <span aria-hidden="true">→</span></a>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

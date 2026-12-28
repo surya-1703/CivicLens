@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}Access not allowed — CivicLens{% endblock %}
+
+{% block content %}
+<section class="portal-section">
+  <div class="container portal-card">
+    <p class="auth-kicker">403 <span>/</span> ACCESS RESTRICTED</p>
+    <h1>This area isn't available to your account.</h1>
+    <p class="portal-message">You are signed in, but your account does not have permission to view this page.</p>
+    <a class="primary-link" href="{{ url_for('portals.portal') }}">Go to your portal <span aria-hidden="true">→</span></a>
+  </div>
+</section>
+{% endblock %}

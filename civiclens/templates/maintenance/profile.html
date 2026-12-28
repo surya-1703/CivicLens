@@ -1,0 +1,16 @@
+{% extends "maintenance/base.html" %}
+
+{% block title %}Profile settings — CivicLens{% endblock %}
+
+{% block maintenance_content %}
+<header class="admin-page-heading"><div><p class="admin-eyebrow">ACCOUNT <span>/</span> PROFILE</p><h1>Profile settings</h1><p>Keep your maintenance team contact details up to date.</p></div></header>
+<section class="admin-panel maintenance-profile-panel">
+  <form method="post" class="admin-action-form">
+    {{ form.hidden_tag() }}
+    <label><span>{{ form.full_name.label.text }}</span>{{ form.full_name() }}{% for error in form.full_name.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</label>
+    <label><span>Email address</span><input value="{{ current_user.email }}" readonly></label>
+    <label><span>{{ form.phone.label.text }}</span>{{ form.phone() }}{% for error in form.phone.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</label>
+    {{ form.submit(class_="admin-button admin-button-primary") }}
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+  {% include "auth/_messages.html" %}
+</div>
+<section class="hero">
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="eyebrow-dot"></span> Better neighborhoods, together</p>
+      <h1>See what needs<br>attention. <span>Make it better.</span></h1>
+      <p class="hero-description">
+        CivicLens gives communities a clearer way to bring local concerns into focus
+        and connect them with the people who can help.
+      </p>
+      <a class="primary-link" href="#how-it-works">
+        See how CivicLens works <span aria-hidden="true">→</span>
+      </a>
+      <div class="hero-note">
+        <span class="note-line" aria-hidden="true"></span>
+        <p>A more thoughtful approach to public spaces starts with being heard.</p>
+      </div>
+    </div>
+
+    <div class="hero-art" aria-label="Illustration of a connected neighborhood">
+      <div class="art-topline">
+        <span class="art-label"><span class="live-dot"></span> COMMUNITY, IN FOCUS</span>
+        <span class="art-index">01 / 03</span>
+      </div>
+      <div class="map-art" aria-hidden="true">
+        <div class="map-block block-one"></div>
+        <div class="map-block block-two"></div>
+        <div class="map-block block-three"></div>
+        <div class="map-block block-four"></div>
+        <div class="map-road road-horizontal"></div>
+        <div class="map-road road-vertical"></div>
+        <div class="map-road road-diagonal"></div>
+        <div class="map-green green-one"></div>
+        <div class="map-green green-two"></div>
+        <span class="map-pin pin-one"><i></i></span>
+        <span class="map-pin pin-two"><i></i></span>
+        <span class="map-pin pin-three"><i></i></span>
+        <div class="map-caption">
+          <span class="caption-icon" aria-hidden="true">⌖</span>
+          <span>Every neighborhood has a story.</span>
+        </div>
+      </div>
+      <div class="art-bottom">
+        <span>LISTEN CLOSELY</span>
+        <span class="art-bottom-line" aria-hidden="true"></span>
+        <span>ACT THOUGHTFULLY</span>
+      </div>
+      <span class="art-orbit orbit-one" aria-hidden="true"></span>
+      <span class="art-orbit orbit-two" aria-hidden="true"></span>
+    </div>
+  </div>
+  <div class="hero-bottom container">
+    <span class="scroll-cue"><span aria-hidden="true">↓</span> A better way forward</span>
+    <span class="hero-bottom-copy">SMALL DETAILS. STRONGER COMMUNITIES.</span>
+  </div>
+</section>
+
+<section class="intro-section" id="our-purpose">
+  <div class="container intro-grid">
+    <p class="section-kicker"><span>01</span> / A shared perspective</p>
+    <div class="intro-copy">
+      <h2>Good places don't happen by accident.</h2>
+      <p>
+        A damaged sidewalk, a dark street, a blocked drain — these everyday
+        problems shape how a neighborhood feels. CivicLens is being built to help
+        communities make those needs visible and easier to act on.
+      </p>
+    </div>
+    <div class="intro-aside">
+      <span class="aside-mark" aria-hidden="true">C.</span>
+      <p>Because caring for a place begins with noticing what it needs.</p>
+    </div>
+  </div>
+</section>
+
+<section class="process-section" id="how-it-works">
+  <div class="container">
+    <div class="process-heading">
+      <div>
+        <p class="section-kicker"><span>02</span> / The idea</p>
+        <h2>From seeing a problem<br>to seeing progress.</h2>
+      </div>
+      <p class="process-summary">
+        A simple, considered path for community concerns — designed around
+        clarity, care, and follow-through.
+      </p>
+    </div>
+    <div class="steps">
+      <article class="step-card">
+        <span class="step-number">01</span>
+        <span class="step-symbol symbol-report" aria-hidden="true"><i></i></span>
+        <h3>Make it visible</h3>
+        <p>Bring attention to a public-space issue so it can be understood in context.</p>
+        <span class="step-rule" aria-hidden="true"></span>
+      </article>
+      <article class="step-card">
+        <span class="step-number">02</span>
+        <span class="step-symbol symbol-connect" aria-hidden="true"><i></i><i></i></span>
+        <h3>Connect the right people</h3>
+        <p>Help community needs find their way to the teams equipped to respond.</p>
+        <span class="step-rule" aria-hidden="true"></span>
+      </article>
+      <article class="step-card">
+        <span class="step-number">03</span>
+        <span class="step-symbol symbol-progress" aria-hidden="true"><i></i><i></i><i></i></span>
+        <h3>See the way forward</h3>
+        <p>Keep the focus on progress and the shared goal of a better neighborhood.</p>
+        <span class="step-rule" aria-hidden="true"></span>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="closing-section">
+  <div class="container closing-inner">
+    <span class="closing-mark" aria-hidden="true">“</span>
+    <p>When every voice can be seen, the whole community can move forward.</p>
+    <span class="closing-caption">CIVICLENS / A CLEARER VIEW OF COMMUNITY NEEDS</span>
+  </div>
+</section>
+{% endblock %}

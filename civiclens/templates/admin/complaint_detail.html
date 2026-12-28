@@ -1,0 +1,146 @@
+{% extends "admin/base.html" %}
+
+{% block title %}{{ complaint.public_id }} — Admin — CivicLens{% endblock %}
+
+{% block admin_content %}
+<a class="admin-back-link" href="{{ url_for('admin.complaints') }}">← Back to complaints</a>
+<header class="admin-page-heading admin-detail-heading">
+  <div>
+    <p class="admin-eyebrow">COMPLAINT <span>/</span> {{ complaint.public_id }}</p>
+    <h1>{{ complaint.title }}</h1>
+    <p>{{ complaint.category.name }} <span aria-hidden="true">·</span> submitted {{ complaint.created_at.strftime("%d %B %Y at %I:%M %p") }}</p>
+  </div>
+  <div class="admin-detail-badges">
+    <span class="status-badge status-{{ complaint.status }}">{{ status_labels[complaint.status] }}</span>
+    <span class="priority-badge priority-{{ complaint.priority }}">{{ complaint.priority|title }} priority</span>
+  </div>
+</header>
+
+<div class="admin-detail-layout">
+  <div class="admin-detail-main">
+    <article class="admin-panel admin-information-panel">
+      <p class="admin-eyebrow">REPORT DETAILS</p>
+      <h2>What the citizen reported</h2>
+      <p class="admin-report-description">{{ complaint.description }}</p>
+      <div class="admin-fact-grid">
+        <div><span>Category</span><strong>{{ complaint.category.name }}</strong></div>
+        <div><span>Location</span><strong>{{ complaint.address }}</strong></div>
+        <div><span>Submitted</span><strong>{{ complaint.created_at.strftime("%d %B %Y, %I:%M %p") }}</strong></div>
+        {% if complaint.latitude is not none and complaint.longitude is not none %}
+          <div><span>Map coordinates</span><a href="https://www.openstreetmap.org/?mlat={{ complaint.latitude }}&mlon={{ complaint.longitude }}#map=17/{{ complaint.latitude }}/{{ complaint.longitude }}" target="_blank" rel="noopener">Open reported location ↗</a></div>
+        {% endif %}
+      </div>
+      {% if complaint.image_filename %}
+        <figure class="admin-complaint-photo">
+          <img src="{{ url_for('reporting.complaint_photo', complaint_id=complaint.id) }}" alt="Citizen photograph for {{ complaint.public_id }}">
+          <figcaption>Photograph submitted with this complaint</figcaption>
+        </figure>
+      {% endif %}
+    </article>
+
+    <article class="admin-panel admin-history-panel">
+      <div class="admin-panel-heading"><div><p class="admin-eyebrow">AUDIT TRAIL</p><h2>Complete complaint timeline</h2></div><span>{{ timeline|length }} events</span></div>
+      {% if timeline %}
+        <ol class="admin-timeline">
+          {% for entry in timeline %}
+            <li>
+              <span class="admin-timeline-dot"></span>
+              <div class="admin-timeline-copy">
+                <div><strong>{{ entry.label }}</strong><time>{{ entry.occurred_at.strftime("%d %b %Y, %I:%M %p") }}</time></div>
+                {% if entry.actor %}<small>By {{ entry.actor }}</small>{% endif %}
+                {% if entry.note %}<p>{{ entry.note }}</p>{% endif %}
+                {% if entry.photos %}
+                  <div class="maintenance-update-photos">
+                    {% for photo in entry.photos %}
+                      <a href="{{ url_for('admin.task_photo', photo_id=photo.id) }}" target="_blank" rel="noopener">
+                        <img src="{{ url_for('admin.task_photo', photo_id=photo.id) }}" alt="Maintenance work evidence">
+                      </a>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+              </div>
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="admin-muted">No status updates have been recorded yet.</p>
+      {% endif %}
+    </article>
+
+    <article class="admin-panel admin-assignment-history-panel">
+      <div class="admin-panel-heading"><div><p class="admin-eyebrow">WORK ROUTING</p><h2>Assignment history</h2></div></div>
+      {% if complaint.assignments %}
+        <div class="admin-assignment-history">
+          {% for assignment in complaint.assignments|sort(attribute="id", reverse=true) %}
+            <div class="admin-assignment-entry">
+              <span class="team-avatar" aria-hidden="true">{{ assignment.team.name[:1]|upper }}</span>
+              <div><strong>{{ assignment.team.name }}</strong><small>{{ assignment.assigned_at.strftime("%d %b %Y, %I:%M %p") }}{% if assignment.assigned_by %} · assigned by {{ assignment.assigned_by.full_name }}{% endif %}</small>{% if assignment.notes %}<p>{{ assignment.notes }}</p>{% endif %}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="admin-muted">No maintenance team has been assigned.</p>
+      {% endif %}
+    </article>
+
+  </div>
+
+  <aside class="admin-detail-actions">
+    <article class="admin-panel admin-citizen-panel">
+      <p class="admin-eyebrow">REPORTED BY</p>
+      <div class="admin-citizen-heading"><span class="admin-avatar admin-avatar-light" aria-hidden="true">{{ complaint.reporter.full_name[:1]|upper }}</span><div><strong>{{ complaint.reporter.full_name }}</strong><small>Citizen</small></div></div>
+      <dl class="admin-citizen-facts"><div><dt>Email</dt><dd><a href="mailto:{{ complaint.reporter.email }}">{{ complaint.reporter.email }}</a></dd></div>{% if complaint.reporter.phone %}<div><dt>Phone</dt><dd><a href="tel:{{ complaint.reporter.phone }}">{{ complaint.reporter.phone }}</a></dd></div>{% endif %}</dl>
+    </article>
+
+    <article class="admin-panel admin-action-panel">
+      <p class="admin-eyebrow">REVIEW</p>
+      <h2>Update status</h2>
+      {% if transitions %}
+        <form method="post" action="{{ url_for('admin.update_complaint_status', complaint_id=complaint.id) }}" class="admin-action-form">
+          {{ status_form.hidden_tag() }}
+          <label><span>{{ status_form.status.label.text }}</span>{{ status_form.status() }}</label>
+          <label><span>{{ status_form.reason.label.text }}</span>{{ status_form.reason(placeholder="Add a note; a reason is required for rejection") }}</label>
+          <label class="admin-checkbox-field">{{ status_form.share_with_citizen() }}<span>{{ status_form.share_with_citizen.label.text }}</span></label>
+          <small class="admin-field-hint">Rejected complaints require a reason. Every status change is saved to the history.</small>
+          {{ status_form.submit(class_="admin-button admin-button-primary") }}
+        </form>
+      {% else %}
+        {% if complaint.status == "awaiting_admin_verification" %}
+          <p class="admin-muted">Review the maintenance team's completion notes and photographs before resolving this complaint.</p>
+          <a class="admin-button admin-button-primary" href="{{ url_for('admin.completion_requests') }}">Review completion request</a>
+        {% else %}
+          <p class="admin-muted">This complaint has no available status changes.</p>
+        {% endif %}
+      {% endif %}
+    </article>
+
+    <article class="admin-panel admin-action-panel">
+      <p class="admin-eyebrow">TRIAGE</p>
+      <h2>Set priority</h2>
+      <form method="post" action="{{ url_for('admin.update_complaint_priority', complaint_id=complaint.id) }}" class="admin-action-form">
+        {{ priority_form.hidden_tag() }}
+        <label><span>{{ priority_form.priority.label.text }}</span>{{ priority_form.priority() }}</label>
+        {{ priority_form.submit(class_="admin-button admin-button-secondary") }}
+      </form>
+    </article>
+
+    {% if complaint.status == "verified" %}
+      <article class="admin-panel admin-action-panel">
+        <p class="admin-eyebrow">MAINTENANCE</p>
+        <h2>Assign a team</h2>
+        {% if available_teams %}
+          <form method="post" action="{{ url_for('admin.assign_complaint', complaint_id=complaint.id) }}" class="admin-action-form">
+            {{ assignment_form.hidden_tag() }}
+            <label><span>{{ assignment_form.team_id.label.text }}</span>{{ assignment_form.team_id() }}</label>
+            <label><span>{{ assignment_form.notes.label.text }}</span>{{ assignment_form.notes(placeholder="Share useful context with the team") }}</label>
+            {{ assignment_form.submit(class_="admin-button admin-button-primary") }}
+          </form>
+        {% else %}
+          <p class="admin-muted">No available maintenance teams yet.</p>
+          <a class="admin-text-link" href="{{ url_for('portals.create_maintenance_account') }}">Create a maintenance account →</a>
+        {% endif %}
+      </article>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Create your citizen account — CivicLens{% endblock %}
+
+{% block content %}
+<section class="auth-section">
+  <div class="auth-shell">
+    <aside class="auth-aside">
+      <a class="auth-back" href="{{ url_for('auth.portal_selection') }}">← All login portals</a>
+      <div class="auth-aside-copy">
+        <span class="auth-aside-index">CIVICLENS / YOUR COMMUNITY</span>
+        <h1>A clearer view<br>starts with you.</h1>
+        <p>Create your citizen account to get ready for the next step in community problem reporting.</p>
+        <div class="auth-steps" aria-label="Registration steps">
+          <span class="auth-step active"><i>1</i> Your details</span>
+          <span class="auth-step"><i>2</i> Your citizen portal</span>
+        </div>
+      </div>
+      <span class="auth-aside-note">A community-first project</span>
+    </aside>
+    <div class="auth-panel">
+      <div class="auth-panel-heading">
+        <p class="auth-kicker">STEP 1 <span>/</span> CREATE ACCOUNT</p>
+        <h2>Join CivicLens</h2>
+        <p>Set up your citizen account. It only takes a moment.</p>
+      </div>
+      {% include "auth/_messages.html" %}
+      <form class="auth-form" method="post">
+        {{ form.hidden_tag() }}
+        {% with field=form.full_name %}{% include "auth/_field.html" %}{% endwith %}
+        {% with field=form.email %}{% include "auth/_field.html" %}{% endwith %}
+        {% with field=form.phone %}{% include "auth/_field.html" %}{% endwith %}
+        {% with field=form.password, password=true %}{% include "auth/_field.html" %}{% endwith %}
+        <p class="field-hint">Use at least 12 characters for a stronger password.</p>
+        {% with field=form.confirm_password, password=true %}{% include "auth/_field.html" %}{% endwith %}
+        {{ form.submit(class_="auth-submit") }}
+      </form>
+      <p class="auth-switch">Already have an account? <a href="{{ url_for('auth.citizen_login') }}">Citizen sign in</a></p>
+      <p class="auth-privacy">Public registration creates citizen accounts only.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

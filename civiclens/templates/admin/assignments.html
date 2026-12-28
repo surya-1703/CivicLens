@@ -1,0 +1,33 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Assignments — CivicLens{% endblock %}
+
+{% block admin_content %}
+<header class="admin-page-heading">
+  <div><p class="admin-eyebrow">OPERATIONS <span>/</span> MAINTENANCE TEAMS</p><h1>Assignments</h1><p>Review current and previous team assignments.</p></div>
+  <span class="admin-result-count">{{ assignments|length }} {{ "assignment" if assignments|length == 1 else "assignments" }}</span>
+</header>
+<section class="admin-panel admin-list-panel">
+  {% if assignments %}
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead><tr><th>Complaint</th><th>Maintenance team</th><th>Assigned</th><th>Admin</th><th>Status</th><th>Assignment</th></tr></thead>
+        <tbody>
+          {% for assignment in assignments %}
+            <tr>
+              <td><a class="admin-complaint-link" href="{{ url_for('admin.complaint_detail', complaint_id=assignment.complaint.id) }}"><strong>{{ assignment.complaint.public_id }}</strong><span>{{ assignment.complaint.title }}</span></a></td>
+              <td><span class="admin-cell-primary">{{ assignment.team.name }}</span><small class="admin-cell-muted">{{ assignment.team.email or "No email on file" }}</small></td>
+              <td>{{ assignment.assigned_at.strftime("%d %b %Y, %I:%M %p") }}</td>
+              <td>{{ assignment.assigned_by.full_name if assignment.assigned_by else "—" }}</td>
+              <td><span class="status-badge status-{{ assignment.complaint.status }}">{{ status_labels[assignment.complaint.status] }}</span></td>
+              <td>{% if current_assignments[assignment.complaint_id] == assignment.id and assignment.complaint.status in ("assigned", "accepted", "in_progress", "awaiting_admin_verification") %}<span class="assignment-current">Current</span>{% elif current_assignments[assignment.complaint_id] == assignment.id %}<span class="assignment-latest">Latest</span>{% else %}<span class="admin-cell-muted">Previous</span>{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="admin-empty-state"><span aria-hidden="true">↗</span><strong>No assignments yet</strong><p>Verify a complaint and assign it to an available maintenance team to begin.</p><a class="admin-button admin-button-primary" href="{{ url_for('admin.pending_verification') }}">Review complaints</a></div>
+  {% endif %}
+</section>
+{% endblock %}
