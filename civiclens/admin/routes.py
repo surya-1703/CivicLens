@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from flask import (
     Blueprint,
@@ -8,11 +8,11 @@ from flask import (
     redirect,
     render_template,
     request,
-    send_from_directory,
     url_for,
 )
 from flask_login import current_user
 from sqlalchemy import case, func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload, selectinload
 from wtforms.fields.choices import SelectChoice
 
@@ -29,9 +29,13 @@ from ..models import (
     TaskUpdatePhoto,
     User,
 )
+from ..notifications.service import notify_user
+from ..reporting.uploads import send_private_image
 from ..tracking import build_complaint_timeline
 from .forms import (
     AdminProfileForm,
+    CategoryForm,
+    CategoryToggleForm,
     CompletionReviewForm,
     ComplaintAssignmentForm,
     ComplaintPriorityForm,
@@ -54,6 +58,7 @@ STATUS_LABELS = {
     "completed": "Completed",
     "resolved": "Resolved",
     "rejected": "Rejected",
+    "cancelled": "Cancelled",
 }
 
 STATUS_TRANSITIONS = {
@@ -67,9 +72,10 @@ STATUS_TRANSITIONS = {
     "completed": ("in_progress",),
     "resolved": ("in_progress", "completed"),
     "rejected": ("under_review",),
+    "cancelled": (),
 }
 
-SORT_OPTIONS = {"newest", "oldest", "priority", "status", "title"}
+SORT_OPTIONS = {"newest", "oldest", "priority", "status", "title", "updated", "delayed"}
 PRIORITY_ORDER = case(
     (Complaint.priority == "critical", 0),
     (Complaint.priority == "high", 1),
@@ -106,7 +112,7 @@ def _dashboard_statistics():
     )
     delayed = Complaint.query.filter(
         Complaint.created_at < delayed_cutoff,
-        Complaint.status.notin_(("resolved", "completed", "rejected")),
+        Complaint.status.notin_(("resolved", "completed", "rejected", "cancelled")),
     ).count()
     return {
         "total": sum(counts.values()),
@@ -118,6 +124,7 @@ def _dashboard_statistics():
         "in_progress": counts.get("in_progress", 0),
         "completed": completed,
         "rejected": counts.get("rejected", 0),
+        "cancelled": counts.get("cancelled", 0),
         "delayed": delayed,
     }
 
@@ -165,11 +172,24 @@ def dashboard():
     return render_admin_dashboard()
 
 
+def _parse_iso_date(param_name):
+    value = request.args.get(param_name, "").strip()
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        abort(400, description=f"Enter a valid {param_name.replace('_', ' ')}.")
+
+
 def _render_complaints(pending_verification=False):
     status_filter = request.args.get("status", "")
     priority_filter = request.args.get("priority", "")
     category_filter = request.args.get("category", "")
     delayed_filter = request.args.get("delayed", "")
+    unassigned_filter = request.args.get("unassigned", "")
+    from_date = _parse_iso_date("from_date")
+    to_date = _parse_iso_date("to_date")
     search = request.args.get("q", "").strip()
     sort = request.args.get("sort", "newest")
 
@@ -181,6 +201,10 @@ def _render_complaints(pending_verification=False):
         abort(400, description="Choose a valid sort order.")
     if delayed_filter not in ("", "1"):
         abort(400, description="Choose a valid delay filter.")
+    if unassigned_filter not in ("", "1"):
+        abort(400, description="Choose a valid assignment filter.")
+    if from_date and to_date and from_date > to_date:
+        abort(400, description="The start date must not be after the end date.")
 
     category_id = None
     if category_filter:
@@ -203,7 +227,13 @@ def _render_complaints(pending_verification=False):
     if delayed_filter == "1":
         query = query.filter(
             Complaint.created_at < delayed_cutoff,
-            Complaint.status.notin_(("resolved", "completed", "rejected")),
+            Complaint.status.notin_(("resolved", "completed", "rejected", "cancelled")),
+        )
+    if unassigned_filter == "1":
+        assigned_ids = db.session.query(Assignment.complaint_id).distinct()
+        query = query.filter(
+            Complaint.id.notin_(assigned_ids),
+            Complaint.status.notin_(("resolved", "completed", "rejected", "cancelled")),
         )
     if status_filter:
         query = query.filter(Complaint.status == status_filter)
@@ -211,6 +241,12 @@ def _render_complaints(pending_verification=False):
         query = query.filter(Complaint.priority == priority_filter)
     if category_id is not None:
         query = query.filter(Complaint.category_id == category_id)
+    if from_date:
+        query = query.filter(Complaint.created_at >= datetime.combine(from_date, time.min))
+    if to_date and to_date != date.max:
+        query = query.filter(
+            Complaint.created_at < datetime.combine(to_date + timedelta(days=1), time.min)
+        )
     if search:
         search_filters = [
             Complaint.title.contains(search, autoescape=True),
@@ -228,6 +264,16 @@ def _render_complaints(pending_verification=False):
         query = query.order_by(Complaint.created_at.desc(), Complaint.id.desc())
     elif sort == "oldest":
         query = query.order_by(Complaint.created_at.asc(), Complaint.id.asc())
+    elif sort == "updated":
+        query = query.order_by(Complaint.updated_at.desc(), Complaint.id.desc())
+    elif sort == "delayed":
+        query = query.order_by(
+            case(
+                (Complaint.status.in_(("resolved", "completed", "rejected", "cancelled")), 1),
+                else_=0,
+            ),
+            Complaint.created_at.asc(),
+        )
     elif sort == "priority":
         query = query.order_by(PRIORITY_ORDER, Complaint.created_at.desc())
     elif sort == "status":
@@ -247,6 +293,9 @@ def _render_complaints(pending_verification=False):
         status_filter=status_filter,
         priority_filter=priority_filter,
         category_filter=category_filter,
+        unassigned_filter=unassigned_filter,
+        from_date=request.args.get("from_date", ""),
+        to_date=request.args.get("to_date", ""),
         search=search,
         sort=sort,
         pending_verification=pending_verification,
@@ -379,16 +428,33 @@ def update_complaint_status(complaint_id):
     if not note:
         note = f"Status changed to {STATUS_LABELS[new_status]} by an administrator."
     complaint.status = new_status
-    db.session.add(
-        StatusHistory(
-            complaint=complaint,
-            previous_status=previous_status,
-            new_status=new_status,
-            note=note,
-            is_public=form.share_with_citizen.data,
-            changed_by_user_id=current_user.id,
-        )
+    history = StatusHistory(
+        complaint=complaint,
+        previous_status=previous_status,
+        new_status=new_status,
+        note=note,
+        is_public=form.share_with_citizen.data,
+        changed_by_user_id=current_user.id,
     )
+    db.session.add(history)
+    db.session.flush()
+    if new_status in {"verified", "rejected", "resolved", "completed", "under_review"}:
+        event_map = {
+            "verified": "complaint_verified",
+            "rejected": "complaint_rejected",
+            "resolved": "complaint_resolved",
+            "completed": "complaint_resolved",
+            "under_review": "complaint_under_review",
+        }
+        notify_user(
+            complaint.reporter,
+            event_type=event_map[new_status],
+            title=f"Report {complaint.public_id} updated: {STATUS_LABELS[new_status]}",
+            message=f"The status of your report {complaint.public_id} changed to {STATUS_LABELS[new_status]}.",
+            complaint=complaint,
+            link_url=url_for("reporting.complaint_detail", complaint_id=complaint.id),
+            dedupe_key=f"status:{history.id}:citizen",
+        )
     db.session.commit()
     flash(f"Complaint status updated to {STATUS_LABELS[new_status]}.", "success")
     return redirect(url_for("admin.complaint_detail", complaint_id=complaint.id))
@@ -403,8 +469,21 @@ def update_complaint_priority(complaint_id):
         flash("Choose a valid priority.", "error")
         return redirect(url_for("admin.complaint_detail", complaint_id=complaint.id))
 
-    complaint.priority = form.priority.data
-    db.session.commit()
+    old_priority = complaint.priority
+    new_priority = form.priority.data
+    if old_priority != new_priority:
+        complaint.priority = new_priority
+        db.session.add(
+            StatusHistory(
+                complaint=complaint,
+                previous_status=complaint.status,
+                new_status=complaint.status,
+                note=f"Priority changed from {old_priority.title()} to {new_priority.title()}.",
+                is_public=False,
+                changed_by_user_id=current_user.id,
+            )
+        )
+        db.session.commit()
     flash("Complaint priority updated.", "success")
     return redirect(url_for("admin.complaint_detail", complaint_id=complaint.id))
 
@@ -453,6 +532,26 @@ def assign_complaint(complaint_id):
         ]
     )
     complaint.status = "assigned"
+    db.session.flush()
+    notify_user(
+        complaint.reporter,
+        event_type="team_assigned",
+        title=f"Team assigned to {complaint.public_id}",
+        message=f"A maintenance team has been assigned to work on your report {complaint.public_id}.",
+        complaint=complaint,
+        link_url=url_for("reporting.complaint_detail", complaint_id=complaint.id),
+        dedupe_key=f"assigned:{assignment.id}:citizen",
+    )
+    if team.user is not None:
+        notify_user(
+            team.user,
+            event_type="team_assigned",
+            title=f"New task assigned: {complaint.public_id}",
+            message=f"Report {complaint.public_id} has been assigned to your team.",
+            complaint=complaint,
+            link_url=url_for("maintenance.task_detail", complaint_id=complaint.id),
+            dedupe_key=f"assigned:{assignment.id}:team",
+        )
     db.session.commit()
     flash(f"Complaint assigned to {team.name}.", "success")
     return redirect(url_for("admin.complaint_detail", complaint_id=complaint.id))
@@ -495,9 +594,37 @@ def maintenance_teams():
         .order_by(MaintenanceTeam.is_active.desc(), MaintenanceTeam.name.asc())
         .all()
     )
+    latest_assignments = _latest_assignment_ids()
+    workload_rows = (
+        db.session.query(
+            Assignment.team_id,
+            Complaint.status,
+            func.count(Assignment.id),
+        )
+        .join(latest_assignments, Assignment.id == latest_assignments.c.assignment_id)
+        .join(Complaint, Assignment.complaint_id == Complaint.id)
+        .group_by(Assignment.team_id, Complaint.status)
+        .all()
+    )
+    workload = {
+        team.id: {"active": 0, "awaiting": 0, "resolved": 0, "total": 0}
+        for team in teams
+    }
+    for team_id, status, count in workload_rows:
+        bucket = workload.get(team_id)
+        if bucket is None:
+            continue
+        bucket["total"] += count
+        if status in {"assigned", "accepted", "in_progress"}:
+            bucket["active"] += count
+        elif status == "awaiting_admin_verification":
+            bucket["awaiting"] += count
+        elif status in {"completed", "resolved"}:
+            bucket["resolved"] += count
     return render_template(
         "admin/teams.html",
         teams=teams,
+        workload=workload,
         team_forms={team.id: TeamAvailabilityForm() for team in teams},
         account_forms={team.id: TeamAvailabilityForm() for team in teams},
         password_forms={
@@ -674,6 +801,39 @@ def review_completion_request(update_id):
             changed_by_user_id=current_user.id,
         )
     )
+    db.session.flush()
+    team_user = update.assignment.team.user if update.assignment.team else None
+    if form.decision.data == "approve":
+        notify_user(
+            complaint.reporter,
+            event_type="complaint_resolved",
+            title=f"Report {complaint.public_id} resolved",
+            message=f"Your report {complaint.public_id} has been verified as resolved.",
+            complaint=complaint,
+            link_url=url_for("reporting.complaint_detail", complaint_id=complaint.id),
+            dedupe_key=f"completion_approved:{update.id}:citizen",
+        )
+        if team_user is not None:
+            notify_user(
+                team_user,
+                event_type="completion_approved",
+                title=f"Completion approved: {complaint.public_id}",
+                message=f"Your completion submission for {complaint.public_id} was approved.",
+                complaint=complaint,
+                link_url=url_for("maintenance.task_detail", complaint_id=complaint.id),
+                dedupe_key=f"completion_approved:{update.id}:team",
+            )
+    else:
+        if team_user is not None:
+            notify_user(
+                team_user,
+                event_type="completion_returned",
+                title=f"Completion returned: {complaint.public_id}",
+                message=f"Additional work was requested for {complaint.public_id}. Open the task to review feedback.",
+                complaint=complaint,
+                link_url=url_for("maintenance.task_detail", complaint_id=complaint.id),
+                dedupe_key=f"completion_returned:{update.id}:team",
+            )
     db.session.commit()
     flash(message, "success")
     return redirect(url_for("admin.completion_requests"))
@@ -683,15 +843,86 @@ def review_completion_request(update_id):
 @role_required("admin")
 def task_photo(photo_id):
     photo = db.get_or_404(TaskUpdatePhoto, photo_id)
-    response = send_from_directory(
-        current_app.config["UPLOAD_FOLDER"],
-        photo.filename,
-        as_attachment=False,
-        conditional=True,
+    return send_private_image(current_app.config["UPLOAD_FOLDER"], photo.filename)
+
+
+@admin.route("/categories", methods=["GET", "POST"])
+@role_required("admin")
+def categories():
+    create_form = CategoryForm()
+    if create_form.validate_on_submit():
+        name = create_form.name.data.strip()
+        description = (create_form.description.data or "").strip() or None
+        existing = Category.query.filter(func.lower(Category.name) == name.lower()).first()
+        if existing:
+            flash("A category with that name already exists.", "error")
+            return redirect(url_for("admin.categories")), 409
+        category = Category(name=name, description=description, is_active=True)
+        db.session.add(category)
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            flash("A category with that name already exists.", "error")
+            return redirect(url_for("admin.categories")), 409
+        flash(f"Category '{category.name}' added.", "success")
+        return redirect(url_for("admin.categories"))
+
+    category_rows = (
+        db.session.query(Category, func.count(Complaint.id))
+        .outerjoin(Complaint, Complaint.category_id == Category.id)
+        .group_by(Category.id)
+        .order_by(Category.is_active.desc(), Category.name.asc())
+        .all()
     )
-    response.headers["Cache-Control"] = "private, no-store"
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    return response
+    return render_template(
+        "admin/categories.html",
+        category_rows=category_rows,
+        create_form=create_form,
+        edit_forms={
+            category.id: CategoryForm(obj=category) for category, _count in category_rows
+        },
+        toggle_forms={
+            category.id: CategoryToggleForm() for category, _count in category_rows
+        },
+    )
+
+
+@admin.post("/categories/<int:category_id>/edit")
+@role_required("admin")
+def edit_category(category_id):
+    category = db.get_or_404(Category, category_id)
+    form = CategoryForm()
+    if not form.validate_on_submit():
+        flash("Enter a valid category name (2–80 characters).", "error")
+        return redirect(url_for("admin.categories"))
+    name = form.name.data.strip()
+    duplicate = Category.query.filter(
+        func.lower(Category.name) == name.lower(),
+        Category.id != category.id,
+    ).first()
+    if duplicate:
+        flash("Another category already uses that name.", "error")
+        return redirect(url_for("admin.categories")), 409
+    category.name = name
+    category.description = (form.description.data or "").strip() or None
+    db.session.commit()
+    flash(f"Category updated to '{category.name}'.", "success")
+    return redirect(url_for("admin.categories"))
+
+
+@admin.post("/categories/<int:category_id>/toggle")
+@role_required("admin")
+def toggle_category(category_id):
+    category = db.get_or_404(Category, category_id)
+    form = CategoryToggleForm()
+    if not form.validate_on_submit():
+        abort(400, description="Submit the category toggle form to continue.")
+    category.is_active = not category.is_active
+    db.session.commit()
+    state = "active" if category.is_active else "inactive"
+    flash(f"Category '{category.name}' is now {state}.", "success")
+    return redirect(url_for("admin.categories"))
 
 
 @admin.get("/analytics")
@@ -716,3 +947,4 @@ def profile():
         flash("Your profile has been updated.", "success")
         return redirect(url_for("admin.profile"))
     return render_template("admin/profile.html", form=form)
+

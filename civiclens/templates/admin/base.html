@@ -32,8 +32,14 @@
       <a class="{% if request.endpoint == 'admin.analytics' %}is-active{% endif %}" href="{{ url_for('admin.analytics') }}">
         <span aria-hidden="true">08</span> Analytics
       </a>
+      <a class="{% if request.endpoint == 'admin.categories' %}is-active{% endif %}" href="{{ url_for('admin.categories') }}">
+        <span aria-hidden="true">09</span> Categories
+      </a>
+      <a class="{% if request.endpoint == 'notifications.list_notifications' %}is-active{% endif %}" href="{{ url_for('notifications.list_notifications') }}">
+        <span aria-hidden="true">10</span> Notifications{% if unread_notifications %} <span class="nav-badge">{{ unread_notifications }}</span>{% endif %}
+      </a>
       <a class="{% if request.endpoint == 'admin.profile' %}is-active{% endif %}" href="{{ url_for('admin.profile') }}">
-        <span aria-hidden="true">09</span> Profile settings
+        <span aria-hidden="true">11</span> Profile settings
       </a>
     </nav>
     <div class="admin-sidebar-user">

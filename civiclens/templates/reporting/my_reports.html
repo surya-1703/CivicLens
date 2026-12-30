@@ -15,12 +15,49 @@
       <a class="primary-link" href="{{ url_for('reporting.new_report') }}">Report a problem <span aria-hidden="true">→</span></a>
     </header>
 
+    <form method="get" class="map-filter-panel reports-filter-panel" aria-label="Filter your reports">
+      <label>
+        <span>Search</span>
+        <input type="search" name="q" value="{{ search }}" placeholder="ID, title, or address">
+      </label>
+      <label>
+        <span>Status</span>
+        <select name="status">
+          <option value="">All statuses</option>
+          {% for value in statuses %}
+            <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ value|replace("_", " ")|title }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>Category</span>
+        <select name="category">
+          <option value="">All categories</option>
+          {% for category in categories %}
+            <option value="{{ category.id }}" {% if category_filter == category.id|string %}selected{% endif %}>{{ category.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>Sort</span>
+        <select name="sort">
+          <option value="newest" {% if sort == "newest" %}selected{% endif %}>Newest</option>
+          <option value="oldest" {% if sort == "oldest" %}selected{% endif %}>Oldest</option>
+          <option value="updated" {% if sort == "updated" %}selected{% endif %}>Recently updated</option>
+        </select>
+      </label>
+      <div class="map-filter-actions">
+        <button class="admin-button admin-button-primary" type="submit">Apply</button>
+        <a class="admin-button admin-button-quiet" href="{{ url_for('reporting.my_reports') }}">Clear</a>
+      </div>
+    </form>
+
     {% if complaints %}
       <div class="reports-list">
         {% for complaint in complaints %}
           <article class="report-list-card">
             {% if complaint.image_filename %}
-              <img class="report-list-photo" src="{{ url_for('reporting.complaint_photo', complaint_id=complaint.id) }}" alt="Photo attached to {{ complaint.title }}">
+              <img class="report-list-photo" loading="lazy" src="{{ url_for('reporting.complaint_photo', complaint_id=complaint.id) }}" alt="Photo attached to {{ complaint.title }}">
             {% else %}
               <div class="report-list-photo report-list-photo-empty" aria-hidden="true">CL</div>
             {% endif %}
@@ -38,11 +75,22 @@
           </article>
         {% endfor %}
       </div>
+      {% if pagination and pagination.pages > 1 %}
+        <nav class="pagination" aria-label="Reports pagination">
+          {% if pagination.has_prev %}
+            <a href="{{ url_for('reporting.my_reports', page=pagination.prev_num, q=search, status=status_filter, category=category_filter, sort=sort) }}">← Previous</a>
+          {% endif %}
+          <span>Page {{ pagination.page }} of {{ pagination.pages }}</span>
+          {% if pagination.has_next %}
+            <a href="{{ url_for('reporting.my_reports', page=pagination.next_num, q=search, status=status_filter, category=category_filter, sort=sort) }}">Next →</a>
+          {% endif %}
+        </nav>
+      {% endif %}
     {% else %}
       <div class="reports-empty">
         <span class="empty-report-icon" aria-hidden="true">+</span>
-        <h2>No reports yet</h2>
-        <p>When you notice a problem in your neighborhood, share a few details and we’ll keep your report here.</p>
+        <h2>{% if search or status_filter or category_filter %}No matching reports{% else %}No reports yet{% endif %}</h2>
+        <p>{% if search or status_filter or category_filter %}Try adjusting or clearing your filters.{% else %}When you notice a problem in your neighborhood, share a few details and we’ll keep your report here.{% endif %}</p>
         <a class="primary-link" href="{{ url_for('reporting.new_report') }}">Report your first problem <span aria-hidden="true">→</span></a>
       </div>
     {% endif %}

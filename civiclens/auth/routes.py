@@ -1,9 +1,10 @@
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
-from flask import Blueprint, flash, redirect, render_template, session, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, session, url_for
 from flask_login import current_user, login_user, logout_user
 
 from ..extensions import db
+from ..logging_config import log_event
 from ..models import User
 from .forms import LoginForm, RegistrationForm
 
@@ -87,6 +88,14 @@ def register():
 
         session.clear()
         login_user(user)
+        log_event(
+            current_app.logger,
+            20,
+            "auth_register",
+            "Citizen account registered.",
+            user_id=user.id,
+            role=user.role,
+        )
         flash("Your citizen account is ready. Welcome to CivicLens.", "success")
         return redirect(portal_for_role(user.role))
 
@@ -105,10 +114,33 @@ def _login_for_role(role):
         email = form.email.data.strip().lower()
         user = User.query.filter(func.lower(User.email) == email).first()
         if user is None or not user.check_password(form.password.data):
+            log_event(
+                current_app.logger,
+                30,
+                "auth_login_failed",
+                "Failed sign-in attempt.",
+                portal=role,
+            )
             flash("The email address or password is incorrect.", "error")
         elif not user.is_active:
+            log_event(
+                current_app.logger,
+                30,
+                "auth_login_inactive",
+                "Inactive account sign-in attempt.",
+                user_id=user.id,
+                portal=role,
+            )
             flash("This account is currently inactive. Please contact support.", "error")
         elif user.role != role:
+            log_event(
+                current_app.logger,
+                30,
+                "auth_login_wrong_portal",
+                "Cross-portal sign-in blocked.",
+                user_id=user.id,
+                portal=role,
+            )
             flash(
                 f"This account is not authorized for the {LOGIN_PORTALS[role]['label']} portal. "
                 "Choose the portal assigned to your account.",
@@ -117,6 +149,14 @@ def _login_for_role(role):
         else:
             session.clear()
             login_user(user)
+            log_event(
+                current_app.logger,
+                20,
+                "auth_login_success",
+                "User signed in.",
+                user_id=user.id,
+                role=user.role,
+            )
             flash("You are signed in.", "success")
             return redirect(portal_for_role(user.role))
 
@@ -146,6 +186,17 @@ def maintenance_login():
 @auth.post("/logout")
 def logout():
     if current_user.is_authenticated:
+        user_id = current_user.id
+        role = current_user.role
         logout_user()
+        session.clear()
+        log_event(
+            current_app.logger,
+            20,
+            "auth_logout",
+            "User signed out.",
+            user_id=user_id,
+            role=role,
+        )
         flash("You have been signed out.", "info")
     return redirect(url_for("main.home"))

@@ -1,4 +1,4 @@
-import os
+from datetime import datetime, timedelta, timezone
 
 from flask import (
     abort,
@@ -7,7 +7,6 @@ from flask import (
     redirect,
     render_template,
     request,
-    send_from_directory,
     url_for,
 )
 from flask_login import current_user
@@ -25,10 +24,16 @@ from ..models import (
     TaskUpdate,
     TaskUpdatePhoto,
 )
-from ..reporting.uploads import InvalidImageUpload, save_uploaded_image
+from ..notifications.service import notify_active_admins, notify_user
+from ..reporting.uploads import (
+    InvalidImageUpload,
+    delete_uploaded_image,
+    save_uploaded_image,
+    send_private_image,
+)
 from ..tracking import build_complaint_timeline
 from . import maintenance
-from .forms import TaskActionForm, TaskUpdateForm
+from .forms import TaskActionForm, TaskUpdateForm, TeamSelfAvailabilityForm
 
 
 TASK_STATUSES = (
@@ -48,6 +53,7 @@ STATUS_LABELS = {
     "completed": "Completed",
     "resolved": "Resolved",
     "rejected": "Rejected",
+    "cancelled": "Cancelled",
 }
 PRIORITIES = ("critical", "high", "medium", "low")
 
@@ -100,15 +106,15 @@ def _assignment_or_404(complaint_id, team_id):
 def _record_status_change(complaint, new_status, note):
     previous_status = complaint.status
     complaint.status = new_status
-    db.session.add(
-        StatusHistory(
-            complaint=complaint,
-            previous_status=previous_status,
-            new_status=new_status,
-            note=note,
-            changed_by_user_id=current_user.id,
-        )
+    history = StatusHistory(
+        complaint=complaint,
+        previous_status=previous_status,
+        new_status=new_status,
+        note=note,
+        changed_by_user_id=current_user.id,
     )
+    db.session.add(history)
+    return history
 
 
 def _save_update_photos(uploads):
@@ -129,10 +135,9 @@ def _save_update_photos(uploads):
 
 
 def _delete_saved_photos(filenames):
+    upload_folder = current_app.config["UPLOAD_FOLDER"]
     for filename in filenames:
-        path = os.path.join(current_app.config["UPLOAD_FOLDER"], filename)
-        if os.path.exists(path):
-            os.remove(path)
+        delete_uploaded_image(upload_folder, filename)
 
 
 def _save_task_update(assignment, update_type, form, new_status=None):
@@ -163,6 +168,27 @@ def _save_task_update(assignment, update_type, form, new_status=None):
             "Maintenance team submitted a completion request for admin verification.",
         )
     try:
+        db.session.flush()
+        complaint = assignment.complaint
+        if update_type == "progress" and update.is_public:
+            notify_user(
+                complaint.reporter,
+                event_type="progress_updated",
+                title=f"Progress update on {complaint.public_id}",
+                message=f"A progress update was shared for your report {complaint.public_id}.",
+                complaint=complaint,
+                link_url=url_for("reporting.complaint_detail", complaint_id=complaint.id),
+                dedupe_key=f"progress:{update.id}:citizen",
+            )
+        elif update_type == "completion_request":
+            notify_active_admins(
+                event_type="completion_submitted",
+                title=f"Completion submitted: {complaint.public_id}",
+                message=f"A maintenance team submitted completion for {complaint.public_id} awaiting verification.",
+                complaint=complaint,
+                link_url=url_for("admin.completion_requests"),
+                dedupe_prefix=f"completion_submitted:{update.id}",
+            )
         db.session.commit()
     except SQLAlchemyError:
         db.session.rollback()
@@ -190,13 +216,21 @@ def dashboard():
         .all()
     )
     counts = dict(rows)
+    delayed_cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(
+        days=current_app.config.get("COMPLAINT_DELAY_DAYS", 14)
+    )
+    overdue = assignments.filter(
+        Complaint.created_at < delayed_cutoff,
+        Complaint.status.in_(("assigned", "accepted", "in_progress")),
+    ).count()
     statistics = {
-        "total": assignments.count(),
+        "total": sum(counts.values()),
         "new": counts.get("assigned", 0),
         "accepted": counts.get("accepted", 0),
         "in_progress": counts.get("in_progress", 0),
         "completion_requests": counts.get("awaiting_admin_verification", 0),
         "completed": counts.get("completed", 0) + counts.get("resolved", 0),
+        "overdue": overdue,
     }
     recent_tasks = (
         assignments.options(
@@ -221,6 +255,9 @@ def tasks():
     status_filter = request.args.get("status", "")
     priority_filter = request.args.get("priority", "")
     search = request.args.get("q", "").strip()
+    page = request.args.get("page", 1, type=int) or 1
+    if page < 1:
+        page = 1
     if status_filter and status_filter not in TASK_STATUSES:
         abort(400, description="Choose a valid task status.")
     if priority_filter and priority_filter not in PRIORITIES:
@@ -242,13 +279,14 @@ def tasks():
         if normalized_id.isdecimal():
             filters.append(Complaint.id == int(normalized_id))
         query = query.filter(or_(*filters))
-    task_list = query.order_by(
+    pagination = query.order_by(
         Assignment.assigned_at.desc(),
         Assignment.id.desc(),
-    ).all()
+    ).paginate(page=page, per_page=20, error_out=False)
     return render_template(
         "maintenance/tasks.html",
-        assignments=task_list,
+        assignments=pagination.items,
+        pagination=pagination,
         status_labels=STATUS_LABELS,
         status_filter=status_filter,
         priority_filter=priority_filter,
@@ -260,8 +298,12 @@ def tasks():
 @role_required("maintenance_team")
 def history():
     team_id = _team_id_or_404()
+    search = request.args.get("q", "").strip()
+    page = request.args.get("page", 1, type=int) or 1
+    if page < 1:
+        page = 1
     latest_assignments = _latest_assignment_ids()
-    assignments = (
+    query = (
         Assignment.query.join(Complaint)
         .outerjoin(
             latest_assignments,
@@ -274,15 +316,27 @@ def history():
             Assignment.team_id == team_id,
             or_(
                 latest_assignments.c.assignment_id.is_(None),
-                Complaint.status.in_(("completed", "resolved", "rejected")),
+                Complaint.status.in_(("completed", "resolved", "rejected", "cancelled")),
             ),
         )
-        .order_by(Assignment.assigned_at.desc(), Assignment.id.desc())
-        .all()
     )
+    if search:
+        filters = [
+            Complaint.title.contains(search, autoescape=True),
+            Complaint.address.contains(search, autoescape=True),
+        ]
+        normalized_id = search.upper().removeprefix("CL-")
+        if normalized_id.isdecimal():
+            filters.append(Complaint.id == int(normalized_id))
+        query = query.filter(or_(*filters))
+    pagination = query.order_by(
+        Assignment.assigned_at.desc(), Assignment.id.desc()
+    ).paginate(page=page, per_page=20, error_out=False)
     return render_template(
         "maintenance/history.html",
-        assignments=assignments,
+        assignments=pagination.items,
+        pagination=pagination,
+        search=search,
         status_labels=STATUS_LABELS,
     )
 
@@ -291,10 +345,19 @@ def history():
 @role_required("maintenance_team")
 def task_detail(complaint_id):
     assignment = _assignment_or_404(complaint_id, _team_id_or_404())
+    last_review = next(
+        (
+            update
+            for update in reversed(assignment.task_updates)
+            if update.update_type == "completion_request" and update.review_status in {"approved", "returned"}
+        ),
+        None,
+    )
     return render_template(
         "maintenance/task_detail.html",
         assignment=assignment,
         complaint=assignment.complaint,
+        last_review=last_review,
         timeline=build_complaint_timeline(
             assignment.complaint,
             include_private=True,
@@ -317,10 +380,19 @@ def accept_task(complaint_id):
         abort(400, description="Submit the task acceptance form to continue.")
     if assignment.complaint.status != "assigned":
         abort(409, description="Only new assignments can be accepted.")
-    _record_status_change(
+    history = _record_status_change(
         assignment.complaint,
         "accepted",
         f"{current_user.full_name} accepted this assignment.",
+    )
+    db.session.flush()
+    notify_active_admins(
+        event_type="work_accepted",
+        title=f"Assignment accepted: {assignment.complaint.public_id}",
+        message=f"The assigned maintenance team accepted report {assignment.complaint.public_id}.",
+        complaint=assignment.complaint,
+        link_url=url_for("admin.complaint_detail", complaint_id=assignment.complaint.id),
+        dedupe_prefix=f"accepted:{history.id}",
     )
     db.session.commit()
     flash("Task accepted. You can start work when ready.", "success")
@@ -336,10 +408,20 @@ def start_task(complaint_id):
         abort(400, description="Submit the task start form to continue.")
     if assignment.complaint.status != "accepted":
         abort(409, description="Accept this task before starting work.")
-    _record_status_change(
+    history = _record_status_change(
         assignment.complaint,
         "in_progress",
         f"{current_user.full_name} started work on this assignment.",
+    )
+    db.session.flush()
+    notify_user(
+        assignment.complaint.reporter,
+        event_type="work_started",
+        title=f"Work started on {assignment.complaint.public_id}",
+        message=f"Work has started on your report {assignment.complaint.public_id}.",
+        complaint=assignment.complaint,
+        link_url=url_for("reporting.complaint_detail", complaint_id=assignment.complaint.id),
+        dedupe_key=f"started:{history.id}:citizen",
     )
     db.session.commit()
     flash("Task marked in progress.", "success")
@@ -422,29 +504,44 @@ def task_photo(photo_id):
 
 
 def _private_image(filename):
-    response = send_from_directory(
-        current_app.config["UPLOAD_FOLDER"],
-        filename,
-        as_attachment=False,
-        conditional=True,
-    )
-    response.headers["Cache-Control"] = "private, no-store"
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    return response
+    return send_private_image(current_app.config["UPLOAD_FOLDER"], filename)
 
 
 @maintenance.route("/profile", methods=["GET", "POST"])
 @role_required("maintenance_team")
 def profile():
     form = ProfileForm(obj=current_user)
+    team = current_user.maintenance_team
+    availability_form = TeamSelfAvailabilityForm()
     if form.validate_on_submit():
         current_user.full_name = form.full_name.data.strip()
         current_user.phone = form.phone.data.strip()
-        team = current_user.maintenance_team
         if team:
             team.name = current_user.full_name
             team.phone = current_user.phone
         db.session.commit()
         flash("Your profile has been updated.", "success")
         return redirect(url_for("maintenance.profile"))
-    return render_template("maintenance/profile.html", form=form)
+    return render_template(
+        "maintenance/profile.html",
+        form=form,
+        team=team,
+        availability_form=availability_form,
+    )
+
+
+@maintenance.post("/profile/availability")
+@role_required("maintenance_team")
+def toggle_availability():
+    team = current_user.maintenance_team
+    if team is None:
+        abort(404)
+    form = TeamSelfAvailabilityForm()
+    if not form.validate_on_submit():
+        abort(400, description="Submit the availability form to continue.")
+    team.is_active = not team.is_active
+    db.session.commit()
+    state = "available" if team.is_active else "unavailable"
+    flash(f"Your team is now marked {state} for new assignments.", "success")
+    return redirect(url_for("maintenance.profile"))
+

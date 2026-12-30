@@ -8,6 +8,7 @@ STATUS_EVENT_LABELS = {
     "completed": "Work completed",
     "resolved": "Complaint resolved",
     "rejected": "Complaint rejected",
+    "cancelled": "Complaint cancelled",
 }
 
 

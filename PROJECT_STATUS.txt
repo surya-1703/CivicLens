@@ -1,0 +1,155 @@
+CIVICLENS PROJECT SUMMARY
+
+Overview
+--------
+CivicLens is a Flask-based community complaint reporting and resolution platform.
+It provides separate workflows for citizens, administrators, and maintenance
+teams.
+
+Roles
+-----
+Citizens:
+- Register and sign in.
+- Submit public-space complaints.
+- Select complaint categories.
+- Add descriptions and addresses.
+- Add optional map coordinates.
+- Upload supported complaint photographs.
+- View their reports, status history, and timelines.
+- Use a role-scoped community map.
+
+Administrators:
+- Sign in through a CLI-created first administrator account.
+- Create maintenance team accounts.
+- View dashboard and complaint statistics.
+- Search, filter, and review citizen reports.
+- Verify or reject reports.
+- Set report priorities.
+- Assign verified reports to maintenance teams.
+- Manage team availability and specializations.
+- Reset maintenance-team passwords.
+- Approve or return completion requests.
+- View analytics and delayed-report indicators.
+
+Maintenance teams:
+- Sign in with accounts created by administrators.
+- View assigned tasks and dashboard statistics.
+- Accept new assignments.
+- Start accepted work.
+- Add progress notes and photographs.
+- Choose whether progress updates are shared with the citizen.
+- Submit completion requests for administrator verification.
+- View task history and complaint timelines.
+
+What Is Implemented
+-------------------
+- Modular Flask application structure.
+- SQLite database using SQLAlchemy and Flask-SQLAlchemy.
+- Flask-Login authentication and role-based route protection.
+- Secure password hashing.
+- CSRF-protected forms.
+- Citizen, administrator, and maintenance-team portals.
+- Secure citizen and team profile editing.
+- Complaint categories and standard-category seeding.
+- Complaint submission and duplicate-submission protection.
+- Private complaint image storage.
+- Validated JPG, JPEG, PNG, and WEBP uploads.
+- Status history and chronological timelines.
+- Public/private sharing controls for status updates and work updates.
+- Complete assignment and maintenance workflow.
+- Administrator completion verification.
+- Task-update and completion photographs.
+- Leaflet/OpenStreetMap complaint map.
+- Database-backed map filtering by category, status, priority, and date.
+- Role-scoped map data that excludes private citizen details.
+- Delayed-report detection using COMPLAINT_DELAY_DAYS.
+- Additive Flask CLI schema upgrades.
+- Safe preservation of existing records during upgrades.
+- Automated test coverage across authentication, reporting, administration,
+  maintenance, maps, timelines, and application foundation.
+
+Complaint Workflow
+------------------
+Submitted
+  -> Under Review
+  -> Verified
+  -> Assigned
+  -> Accepted
+  -> In Progress
+  -> Awaiting Admin Verification
+  -> Completed or Resolved
+
+A complaint may also be Rejected.
+
+Project Phase
+-------------
+The implementation reflects Phase 6: Maps and Tracking.
+
+The repository has a complete core MVP workflow:
+- citizen reporting
+- administrator verification and assignment
+- maintenance work and completion
+- timeline tracking
+- privacy-conscious map display
+
+The project is no longer in a foundational prototype phase; it is at the
+completed-feature/MVP stage.
+
+What Has to Be Done
+-------------------
+The repository does not contain an explicit remaining-development checklist.
+The following items appear necessary for further production readiness:
+
+1. Production deployment setup
+   - Configure a production WSGI server.
+   - Enable HTTPS.
+   - Use secure production environment settings.
+   - Separate development and production database operations.
+
+2. CI/CD setup
+   - Add automated test execution.
+   - Add build and deployment checks.
+
+3. Backup and operational readiness
+   - Back up the SQLite database or migrate to a production database.
+   - Provide persistent, backed-up storage for uploads.
+   - Add structured application logging and monitoring.
+
+4. Notification integrations
+   - Email or SMS notifications are not currently visible.
+   - Possible notifications include complaint submissions, assignment changes,
+     returned work, and resolution updates.
+
+5. Additional complaint management features
+   - Citizen report editing or cancellation, if required.
+   - Administrator category management, if required.
+   - Report deletion or moderation policies, if required.
+
+6. Production database migration tooling
+   - The project currently uses custom additive Flask CLI upgrade commands.
+   - A formal migration framework could make deployments more reliable.
+
+7. API documentation
+   - The map API exists, but no dedicated API specification is visible.
+
+8. Mobile or PWA support
+   - The templates appear responsive.
+   - A native application or installable PWA is not implemented.
+
+Overall Status
+--------------
+Core application: Complete
+Citizen workflow: Complete
+Administrator workflow: Complete
+Maintenance workflow: Complete
+Maps and tracking: Complete
+Automated tests: Present
+Production deployment hardening: Remaining
+CI/CD: Not implemented
+Notification integrations: Not implemented
+External API integrations: Not implemented
+
+Overall assessment:
+The project is feature-complete as an MVP and ready for further testing and
+controlled deployment. Additional work is mainly for production hardening,
+operations, automation, and optional integrations.

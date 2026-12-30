@@ -259,3 +259,112 @@ by an administrator or maintenance member; existing history and work notes
 remain private by default. The admin dashboard’s delayed-report count and list
 use `COMPLAINT_DELAY_DAYS` (14 days by default), which can be overridden by the
 application configuration.
+
+## Phase 7: Production readiness
+
+### Environments and configuration
+CivicLens separates `development`, `testing`, and `production` configurations in
+`civiclens/config.py`. Select the environment with `APP_ENV` (falls back to
+`FLASK_ENV`, defaults to `development`).
+
+| Variable | Default (dev / prod) | Purpose |
+| --- | --- | --- |
+| `APP_ENV` | `development` | `development`, `testing`, or `production` |
+| `SECRET_KEY` | Required (min 32 chars) | Session/CSRF signing; weak/placeholder keys rejected in production |
+| `DATABASE_URL` | `sqlite:///civiclens.db` / required | SQLite or PostgreSQL (`postgres://` normalized to `postgresql://`) |
+| `FLASK_DEBUG` | `1` / forbidden | Refused in production |
+| `SESSION_COOKIE_SECURE` | `0` / `1` | Secure cookie flag over HTTPS |
+| `REMEMBER_COOKIE_SECURE` | `0` / matches session | Secure remember-cookie flag |
+| `PREFERRED_URL_SCHEME` | `http` / `https` | URL generation scheme |
+| `TRUST_PROXY_COUNT` | `0` / `1` | Enables `ProxyFix` behind reverse proxies |
+| `UPLOAD_FOLDER` | `<instance>/uploads` | Persistent directory for private uploads |
+| `COMPLAINT_DELAY_DAYS` | `14` | Threshold for delayed/overdue indicators |
+| `MAX_CONTENT_LENGTH` | `6291456` (6 MB) | Maximum request body size |
+| `MAX_IMAGE_SIZE` | `5242880` (5 MB) | Maximum image upload size |
+| `WTF_CSRF_TIME_LIMIT` | `3600` | CSRF token lifetime in seconds |
+| `LOG_LEVEL` | `INFO` | Logging level |
+| `LOG_FORMAT` | `text` / `json` | Structured JSON logs in production with automatic secret/email redaction |
+
+### Database migrations (Flask-Migrate / Alembic)
+CivicLens includes Alembic migrations under `migrations/` configured with
+`render_as_batch=True` and PostgreSQL-compatible defaults (`sa.true()`,
+`sa.false()`, `sa.func.now()`).
+
+```bash
+flask --app run.py db upgrade
+```
+
+For existing pre-Alembic SQLite databases created before Phase 7, do **not**
+overwrite `instance/civiclens.db`; keep using the additive CLI upgrade commands
+or stamp the schema once you have backed up the database and added the new
+tables/constraints.
+
+### Production server & deployment
+- WSGI entrypoint: `wsgi:app`
+- Gunicorn config: `gunicorn.conf.py` (Linux/container environments)
+- Process file: `Procfile`
+- Container build: `Dockerfile` (non-root user, built-in `/health` healthcheck)
+- Blueprint: `render.yaml` (persistent upload disk, generated `SECRET_KEY`)
+
+```bash
+gunicorn --config gunicorn.conf.py wsgi:app
+```
+
+### Health checks and security
+- `GET /health`: lightweight liveness probe (`{"status": "ok"}`).
+- `GET /health/ready`: checks database connectivity and upload folder writability.
+- Strict security headers (`X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`, and HSTS
+  on HTTPS/production).
+- Private upload storage validated against path traversal and served only with
+  `Cache-Control: private, no-store`.
+- Graceful `400`, `403`, `404`, `413`, and `500` error handlers (JSON for `/api/`).
+
+## Phase 8: Notifications
+- In-app notifications stored in `notifications` with per-user preferences in
+  `notification_preferences` and deduplication via `dedupe_key`.
+- Routes: `/notifications`, `/notifications/<id>/read`,
+  `/notifications/read-all`, `/notifications/preferences`,
+  `/api/notifications/unread-count`.
+- Privacy-safe summaries only — internal admin/maintenance notes are never
+  copied into citizen notifications or emails.
+- Optional SMTP email delivery (`MAIL_ENABLED=1`, `MAIL_HOST`, `MAIL_PORT`,
+  `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_USE_TLS`, `MAIL_USE_SSL`, `MAIL_FROM`,
+  `MAIL_TIMEOUT`). Delivery failures are logged and never crash workflows.
+
+## Phase 9: Advanced complaint management
+- **Citizens:** edit/cancel eligible (`submitted` or `under_review`) complaints,
+  search/filter/sort/paginate `/citizen/reports`.
+- **Administrators:** category management (`/admin/categories`), advanced
+  filters (`from_date`, `to_date`, `unassigned`, `sort=delayed|updated`),
+  private priority-change audit trail, and per-team workload stats.
+- **Maintenance:** overdue count on dashboard, paginated/searchable task list
+  and history, latest completion review feedback banner, and self-managed team
+  availability toggle on `/maintenance/profile`.
+
+## Phase 10: UX, performance, and PWA
+- Eager loading and pagination across citizen, admin, and maintenance views,
+  plus lazy-loaded list thumbnails.
+- Keyboard focus-visible rings, skip-to-content link, and responsive styles.
+- Installable web app manifest (`/static/manifest.webmanifest`), SVG icons,
+  offline fallback (`/static/offline.html`), and security-scoped service worker
+  (`/static/sw.js`) that **never caches** `/api/`, `/auth/`, `/citizen/`,
+  `/admin/`, `/maintenance/`, `/notifications`, `/portal`, or `/map`.
+
+## Phase 11: CI/CD
+- `.github/workflows/ci.yml`: runs syntax checks, app/production import checks,
+  Alembic migration verification, and the full pytest suite on pushes and pull
+  requests to `main`.
+- `.github/workflows/deploy.yml`: gated on CI passing; triggers
+  `DEPLOY_HOOK_URL` only when configured in repository secrets.
+
+## Known limitations & external configuration required
+The following require external infrastructure or credentials before going live:
+1. A managed **PostgreSQL** instance (`DATABASE_URL`) and `psycopg[binary]`
+   installed in the Linux/container runtime.
+2. **SMTP credentials** (`MAIL_*`) if email notifications are enabled.
+3. A **hosting platform** (Docker host, Render, Railway, etc.) with HTTPS, a
+   reverse proxy, and a persistent mounted volume for `UPLOAD_FOLDER`.
+4. **Gunicorn** runs on POSIX/Linux/Docker (not natively on Windows).
+5. GitHub repository secret `DEPLOY_HOOK_URL` for automated deployment.
+

@@ -12,7 +12,8 @@
       <a class="{% if request.endpoint == 'maps.map_page' %}is-active{% endif %}" href="{{ url_for('maps.map_page') }}"><span aria-hidden="true">02</span> Complaint map</a>
       <a class="{% if request.endpoint in ('maintenance.tasks', 'maintenance.task_detail') %}is-active{% endif %}" href="{{ url_for('maintenance.tasks') }}"><span aria-hidden="true">03</span> My tasks</a>
       <a class="{% if request.endpoint == 'maintenance.history' %}is-active{% endif %}" href="{{ url_for('maintenance.history') }}"><span aria-hidden="true">04</span> Task history</a>
-      <a class="{% if request.endpoint == 'maintenance.profile' %}is-active{% endif %}" href="{{ url_for('maintenance.profile') }}"><span aria-hidden="true">05</span> Profile settings</a>
+      <a class="{% if request.endpoint == 'notifications.list_notifications' %}is-active{% endif %}" href="{{ url_for('notifications.list_notifications') }}"><span aria-hidden="true">05</span> Notifications{% if unread_notifications %} <span class="nav-badge">{{ unread_notifications }}</span>{% endif %}</a>
+      <a class="{% if request.endpoint == 'maintenance.profile' %}is-active{% endif %}" href="{{ url_for('maintenance.profile') }}"><span aria-hidden="true">06</span> Profile settings</a>
     </nav>
     <div class="admin-sidebar-user">
       <span class="admin-avatar" aria-hidden="true">{{ current_user.full_name[:1]|upper }}</span>

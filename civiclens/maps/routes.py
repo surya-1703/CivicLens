@@ -28,6 +28,7 @@ STATUS_LABELS = {
     "completed": "Completed",
     "resolved": "Resolved",
     "rejected": "Rejected",
+    "cancelled": "Cancelled",
 }
 
 

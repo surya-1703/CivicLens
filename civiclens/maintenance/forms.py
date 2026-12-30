@@ -26,3 +26,8 @@ class TaskUpdateForm(FlaskForm):
             self.photos.errors.append("Choose no more than 3 photographs at a time.")
             valid = False
         return valid
+
+
+class TeamSelfAvailabilityForm(FlaskForm):
+    submit = SubmitField("Update availability")
+

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Page not found — CivicLens{% endblock %}
+
+{% block content %}
+<section class="auth-section">
+  <div class="container">
+    <div class="auth-card">
+      <p class="auth-kicker">NOT FOUND</p>
+      <h1>We could not find that page.</h1>
+      <p>The page or record you requested does not exist or may have moved.</p>
+      <a class="auth-submit" href="{{ url_for('main.home') }}">Return home</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

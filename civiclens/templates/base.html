@@ -3,9 +3,11 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f8f7f2">
+    <meta name="theme-color" content="#18281f">
     <meta name="description" content="CivicLens helps communities bring public space issues into focus and work toward better neighborhoods.">
     <title>{% block title %}CivicLens — A clearer view of community needs{% endblock %}</title>
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+    <link rel="icon" href="{{ url_for('static', filename='icons/icon-192.svg') }}" type="image/svg+xml">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     {% block page_head %}{% endblock %}
   </head>
@@ -31,6 +33,9 @@
             {% elif current_user.role == "admin" %}
               <a href="{{ url_for('admin.dashboard') }}">Admin workspace</a>
             {% endif %}
+            <a href="{{ url_for('notifications.list_notifications') }}" aria-label="Notifications">
+              Notifications{% if unread_notifications %} <span class="nav-badge">{{ unread_notifications }}</span>{% endif %}
+            </a>
           </nav>
           <form class="header-logout" action="{{ url_for('auth.logout') }}" method="post">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -67,5 +72,6 @@
     </footer>
     {% block page_scripts %}{% endblock %}
     <script src="{{ url_for('static', filename='js/auth.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/pwa.js') }}" defer></script>
   </body>
 </html>

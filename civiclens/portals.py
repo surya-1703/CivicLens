@@ -2,6 +2,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, url_for
 from flask_login import current_user
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import joinedload
 
 from .admin.routes import render_admin_dashboard
 from .auth import role_required
@@ -41,7 +42,8 @@ def citizen_portal():
         ).count(),
     }
     recent_complaints = (
-        citizen_complaints.order_by(Complaint.created_at.desc(), Complaint.id.desc())
+        citizen_complaints.options(joinedload(Complaint.category))
+        .order_by(Complaint.created_at.desc(), Complaint.id.desc())
         .limit(5)
         .all()
     )

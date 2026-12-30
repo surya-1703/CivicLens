@@ -19,6 +19,12 @@
       </div>
       {% if complaint.image_filename %}<figure class="admin-complaint-photo"><img src="{{ url_for('maintenance.original_photo', complaint_id=complaint.id) }}" alt="Citizen photograph for {{ complaint.public_id }}"><figcaption>Original photograph submitted with this complaint</figcaption></figure>{% endif %}
       <div class="maintenance-assignment-notes"><strong>Admin assignment notes</strong><p>{{ assignment.notes or "No additional assignment notes." }}</p></div>
+      {% if last_review %}
+        <div class="maintenance-review-feedback">
+          <strong>Latest completion review ({{ last_review.review_status|title }})</strong>
+          <p>{{ last_review.review_note or "No additional review note provided." }}</p>
+        </div>
+      {% endif %}
     </article>
 
     <article class="admin-panel admin-history-panel">

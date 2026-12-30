@@ -1,0 +1,66 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Categories — CivicLens{% endblock %}
+
+{% block admin_content %}
+<header class="admin-page-heading">
+  <div>
+    <p class="admin-eyebrow">OPERATIONS <span>/</span> TAXONOMY</p>
+    <h1>Complaint categories</h1>
+    <p>Add, rename, or deactivate categories used for citizen reporting and team specializations.</p>
+  </div>
+</header>
+
+<section class="admin-panel">
+  <p class="admin-eyebrow">ADD CATEGORY</p>
+  <form method="post" class="admin-action-form category-create-form">
+    {{ create_form.hidden_tag() }}
+    <label><span>{{ create_form.name.label.text }}</span>{{ create_form.name() }}</label>
+    <label><span>{{ create_form.description.label.text }}</span>{{ create_form.description() }}</label>
+    {{ create_form.submit(class_="admin-button admin-button-primary", value="Add category") }}
+  </form>
+</section>
+
+<section class="admin-panel admin-list-panel">
+  {% if category_rows %}
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Name</th><th>Description</th><th>Reports</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for category, report_count in category_rows %}
+            <tr>
+              <td><strong>{{ category.name }}</strong></td>
+              <td>{{ category.description or "—" }}</td>
+              <td>{{ report_count }}</td>
+              <td>
+                <span class="team-availability {% if category.is_active %}is-available{% else %}is-unavailable{% endif %}">
+                  {{ "Active" if category.is_active else "Inactive" }}
+                </span>
+              </td>
+              <td class="team-account-actions">
+                <form method="post" action="{{ url_for('admin.toggle_category', category_id=category.id) }}">
+                  {{ toggle_forms[category.id].hidden_tag() }}
+                  {{ toggle_forms[category.id].submit(class_="admin-small-button", value="Deactivate" if category.is_active else "Activate") }}
+                </form>
+                <details class="team-password-reset">
+                  <summary>Edit</summary>
+                  <form method="post" action="{{ url_for('admin.edit_category', category_id=category.id) }}" class="team-password-form">
+                    {{ edit_forms[category.id].hidden_tag() }}
+                    <label><span>Name</span>{{ edit_forms[category.id].name() }}</label>
+                    <label><span>Description</span>{{ edit_forms[category.id].description() }}</label>
+                    {{ edit_forms[category.id].submit(class_="admin-small-button", value="Save") }}
+                  </form>
+                </details>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="admin-empty-state"><strong>No categories configured yet</strong><p>Add your first complaint category above.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

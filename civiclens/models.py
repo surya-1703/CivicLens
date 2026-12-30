@@ -15,6 +15,7 @@ COMPLAINT_STATUSES = (
     "completed",
     "resolved",
     "rejected",
+    "cancelled",
 )
 
 
@@ -57,6 +58,17 @@ class User(UserMixin, db.Model):
         "MaintenanceTeam",
         back_populates="user",
         uselist=False,
+    )
+    notifications = db.relationship(
+        "Notification",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+    notification_preference = db.relationship(
+        "NotificationPreference",
+        back_populates="user",
+        uselist=False,
+        cascade="all, delete-orphan",
     )
 
     def set_password(self, password):
@@ -111,7 +123,7 @@ class Complaint(db.Model):
         db.CheckConstraint(
             "status IN ('submitted', 'under_review', 'verified', 'assigned', "
             "'accepted', 'in_progress', 'awaiting_admin_verification', "
-            "'completed', 'resolved', 'rejected')",
+            "'completed', 'resolved', 'rejected', 'cancelled')",
             name="check_complaint_status",
         ),
         db.CheckConstraint(
@@ -235,7 +247,7 @@ class TaskUpdate(db.Model):
         db.Boolean,
         nullable=False,
         default=False,
-        server_default=db.text("0"),
+        server_default=db.false(),
     )
     reviewed_by_user_id = db.Column(db.Integer, db.ForeignKey("users.id"))
     reviewed_at = db.Column(db.DateTime)
@@ -283,14 +295,14 @@ class StatusHistory(db.Model):
             "previous_status IS NULL OR previous_status IN "
             "('submitted', 'under_review', 'verified', 'assigned', 'accepted', "
             "'in_progress', 'awaiting_admin_verification', 'completed', 'resolved', "
-            "'rejected')",
+            "'rejected', 'cancelled')",
             name="check_previous_complaint_status",
         ),
         db.CheckConstraint(
             "new_status IN "
             "('submitted', 'under_review', 'verified', 'assigned', 'accepted', "
             "'in_progress', 'awaiting_admin_verification', 'completed', 'resolved', "
-            "'rejected')",
+            "'rejected', 'cancelled')",
             name="check_new_complaint_status",
         ),
         db.Index(
@@ -311,10 +323,96 @@ class StatusHistory(db.Model):
         db.Boolean,
         nullable=False,
         default=False,
-        server_default=db.text("0"),
+        server_default=db.false(),
     )
     changed_by_user_id = db.Column(db.Integer, db.ForeignKey("users.id"))
     created_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now())
 
     complaint = db.relationship("Complaint", back_populates="status_history")
     changed_by = db.relationship("User", back_populates="status_changes")
+
+
+class Notification(db.Model):
+    __tablename__ = "notifications"
+    __table_args__ = (
+        db.Index("ix_notifications_user_read_created", "user_id", "is_read", "created_at"),
+        db.Index("uq_notifications_dedupe_key", "dedupe_key", unique=True),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id"), nullable=False, index=True
+    )
+    complaint_id = db.Column(
+        db.Integer, db.ForeignKey("complaints.id"), nullable=True, index=True
+    )
+    event_type = db.Column(db.String(64), nullable=False)
+    title = db.Column(db.String(160), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    link_url = db.Column(db.String(255))
+    is_read = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=False,
+        server_default=db.false(),
+    )
+    dedupe_key = db.Column(db.String(160))
+    created_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now())
+    read_at = db.Column(db.DateTime)
+
+    user = db.relationship("User", back_populates="notifications")
+    complaint = db.relationship("Complaint")
+
+
+class NotificationPreference(db.Model):
+    __tablename__ = "notification_preferences"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id"), nullable=False, unique=True, index=True
+    )
+    email_enabled = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=True,
+        server_default=db.true(),
+    )
+    in_app_enabled = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=True,
+        server_default=db.true(),
+    )
+    notify_status_changes = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=True,
+        server_default=db.true(),
+    )
+    notify_assignments = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=True,
+        server_default=db.true(),
+    )
+    notify_progress = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=True,
+        server_default=db.true(),
+    )
+    notify_resolution = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=True,
+        server_default=db.true(),
+    )
+    updated_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        server_default=db.func.now(),
+        onupdate=db.func.now(),
+    )
+
+    user = db.relationship("User", back_populates="notification_preference")
+

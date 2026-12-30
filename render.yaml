@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: civiclens
+    runtime: python
+    buildCommand: pip install -r requirements.txt "psycopg[binary]>=3.1,<4.0"
+    startCommand: flask --app wsgi.py db upgrade && gunicorn --config gunicorn.conf.py wsgi:app
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: SESSION_COOKIE_SECURE
+        value: "1"
+      - key: PREFERRED_URL_SCHEME
+        value: https
+      - key: TRUST_PROXY_COUNT
+        value: "1"
+      - key: LOG_FORMAT
+        value: json
+      - key: DATABASE_URL
+        sync: false
+      - key: UPLOAD_FOLDER
+        value: /var/data/uploads
+      - key: MAIL_ENABLED
+        value: "0"
+    disk:
+      name: civiclens-uploads
+      mountPath: /var/data/uploads
+      sizeGB: 1

@@ -138,3 +138,22 @@ class AdminProfileForm(FlaskForm):
         value = (field.data or "").strip()
         if value and not PHONE_PATTERN.fullmatch(value):
             raise ValidationError("Enter a valid phone number.")
+
+
+class CategoryForm(FlaskForm):
+    name = StringField(
+        "Category name",
+        validators=[DataRequired(), Length(min=2, max=80)],
+        render_kw={"maxlength": 80, "required": True},
+    )
+    description = TextAreaField(
+        "Description (optional)",
+        validators=[Optional(), Length(max=500)],
+        render_kw={"maxlength": 500, "rows": 2},
+    )
+    submit = SubmitField("Save category")
+
+
+class CategoryToggleForm(FlaskForm):
+    submit = SubmitField("Update status")
+

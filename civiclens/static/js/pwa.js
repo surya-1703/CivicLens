@@ -1,0 +1,7 @@
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/static/sw.js", { scope: "/static/" }).catch(() => {
+      // Service worker registration is optional and fails silently if unsupported.
+    });
+  });
+}

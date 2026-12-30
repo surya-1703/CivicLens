@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Bad request — CivicLens{% endblock %}
+
+{% block content %}
+<section class="auth-section">
+  <div class="container">
+    <div class="auth-card">
+      <p class="auth-kicker">REQUEST ERROR</p>
+      <h1>That request could not be processed.</h1>
+      <p>{{ error_message or "Please check the information you submitted and try again." }}</p>
+      <a class="auth-submit" href="{{ url_for('main.home') }}">Return home</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

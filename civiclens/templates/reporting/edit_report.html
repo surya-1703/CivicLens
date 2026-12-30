@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ complaint.public_id }} — CivicLens{% endblock %}
+
+{% block content %}
+<section class="report-section">
+  <div class="container report-container">
+    <a class="report-back" href="{{ url_for('reporting.complaint_detail', complaint_id=complaint.id) }}">← Back to {{ complaint.public_id }}</a>
+    <header class="report-page-heading">
+      <p class="auth-kicker">CITIZEN PORTAL <span>/</span> EDIT {{ complaint.public_id }}</p>
+      <h1>Update your report</h1>
+      <p>You can edit report details while it is still submitted or under review.</p>
+    </header>
+
+    {% include "auth/_messages.html" %}
+
+    <form method="post" enctype="multipart/form-data" class="report-form">
+      {{ form.hidden_tag() }}
+      <div class="report-card">
+        <label>
+          <span>{{ form.title.label.text }}</span>
+          {{ form.title() }}
+          {% for error in form.title.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+        </label>
+        <label>
+          <span>{{ form.category_id.label.text }}</span>
+          {{ form.category_id() }}
+          {% for error in form.category_id.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+        </label>
+        <label>
+          <span>{{ form.description.label.text }}</span>
+          {{ form.description() }}
+          {% for error in form.description.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+        </label>
+        <label>
+          <span>{{ form.address.label.text }}</span>
+          {{ form.address() }}
+          {% for error in form.address.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+        </label>
+        <div class="coordinate-fields">
+          <label>
+            <span>{{ form.latitude.label.text }}</span>
+            {{ form.latitude() }}
+            {% for error in form.latitude.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+          </label>
+          <label>
+            <span>{{ form.longitude.label.text }}</span>
+            {{ form.longitude() }}
+            {% for error in form.longitude.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+          </label>
+        </div>
+        <label>
+          <span>Replace photograph (optional, JPG/JPEG/PNG/WEBP, max {{ (max_image_size // (1024 * 1024)) }} MB)</span>
+          {{ form.photo(accept=".jpg,.jpeg,.png,.webp") }}
+          {% for error in form.photo.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+        </label>
+      </div>
+      <div class="report-actions">
+        <a class="admin-button admin-button-quiet" href="{{ url_for('reporting.complaint_detail', complaint_id=complaint.id) }}">Cancel</a>
+        {{ form.submit(class_="primary-link") }}
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

@@ -13,4 +13,14 @@
     {{ form.submit(class_="admin-button admin-button-primary") }}
   </form>
 </section>
+{% if team %}
+<section class="admin-panel maintenance-profile-panel">
+  <p class="admin-eyebrow">ASSIGNMENT AVAILABILITY</p>
+  <p>Current status: <strong class="team-availability {% if team.is_active %}is-available{% else %}is-unavailable{% endif %}">{{ "Available for assignments" if team.is_active else "Paused / Unavailable" }}</strong></p>
+  <form method="post" action="{{ url_for('maintenance.toggle_availability') }}">
+    {{ availability_form.hidden_tag() }}
+    {{ availability_form.submit(class_="admin-button admin-button-quiet", value="Pause new assignments" if team.is_active else "Mark available for assignments") }}
+  </form>
+</section>
+{% endif %}
 {% endblock %}

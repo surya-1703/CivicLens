@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-quality:
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: testing
+      SECRET_KEY: ${{ secrets.CI_SECRET_KEY }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Check Python syntax
+        run: python -m compileall -q civiclens run.py wsgi.py gunicorn.conf.py
+
+      - name: Verify app imports and configuration
+        run: |
+          python -c "import secrets, os; os.environ['SECRET_KEY']=secrets.token_hex(32); from civiclens import create_app; app=create_app('testing'); assert app.config['TESTING'] is True; print('App import OK')"
+
+      - name: Verify production config safety
+        run: |
+          python -c "import secrets, os; os.environ['SECRET_KEY']=secrets.token_hex(32); os.environ['DATABASE_URL']='sqlite:///ci_prod_check.db'; from civiclens import create_app; app=create_app('production'); assert app.config['DEBUG'] is False and app.config['SESSION_COOKIE_SECURE'] is True; print('Production config check OK')"
+
+      - name: Check Alembic migration loads cleanly
+        run: |
+          python -c "import secrets, os, tempfile; d=tempfile.mkdtemp(); os.environ['SECRET_KEY']=secrets.token_hex(32); os.environ['DATABASE_URL']=f'sqlite:///{d}/ci_mig.db'; from flask_migrate import upgrade; from civiclens import create_app; app=create_app('development'); app.app_context().push(); upgrade(); print('Migration check OK')"
+
+      - name: Run automated test suite
+        run: |
+          if [ -z "$SECRET_KEY" ]; then
+            export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          fi
+          python -m pytest -v

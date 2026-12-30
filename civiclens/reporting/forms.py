@@ -78,3 +78,18 @@ class ComplaintForm(FlaskForm):
             self.longitude.errors.append("Enter both map coordinates, or leave both blank.")
             valid = False
         return valid
+
+
+class EditComplaintForm(ComplaintForm):
+    submission_key = HiddenField(validators=[Optional(), Length(max=64)])
+    submit = SubmitField("Save changes")
+
+
+class CancelComplaintForm(FlaskForm):
+    reason = TextAreaField(
+        "Reason for cancellation (optional)",
+        validators=[Optional(), Length(max=1000)],
+        render_kw={"maxlength": 1000, "rows": 3},
+    )
+    submit = SubmitField("Cancel report")
+

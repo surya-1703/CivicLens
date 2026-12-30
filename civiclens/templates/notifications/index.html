@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Notifications — CivicLens{% endblock %}
+
+{% block content %}
+<section class="report-list-section">
+  <div class="container">
+    <div class="section-heading-row">
+      <div>
+        <p class="auth-kicker">CIVICLENS <span>/</span> NOTIFICATIONS</p>
+        <h1>Notifications{% if unread_count %} <span class="status-badge">{{ unread_count }} unread</span>{% endif %}</h1>
+        <p>Updates about your complaints and assigned tasks. Private internal details are never shared.</p>
+      </div>
+      <div class="inline-actions">
+        <a class="admin-button admin-button-quiet" href="{{ url_for('notifications.preferences') }}">Preferences</a>
+        {% if unread_count %}
+          <form method="post" action="{{ url_for('notifications.mark_all_read') }}">
+            {{ action_form.hidden_tag() }}
+            <button class="admin-button admin-button-primary" type="submit">Mark all as read</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+
+    {% include "auth/_messages.html" %}
+
+    <div class="filter-tabs" role="tablist" aria-label="Filter notifications">
+      <a class="admin-button {% if not unread_only %}admin-button-primary{% else %}admin-button-quiet{% endif %}" href="{{ url_for('notifications.list_notifications') }}">All</a>
+      <a class="admin-button {% if unread_only %}admin-button-primary{% else %}admin-button-quiet{% endif %}" href="{{ url_for('notifications.list_notifications', filter='unread') }}">Unread ({{ unread_count }})</a>
+    </div>
+
+    {% if notifications.items %}
+      <ul class="notification-list">
+        {% for item in notifications.items %}
+          <li class="notification-item {% if not item.is_read %}is-unread{% endif %}">
+            <div class="notification-body">
+              <div class="notification-meta">
+                <strong>{{ item.title }}</strong>
+                <time datetime="{{ item.created_at.isoformat() }}">{{ item.created_at.strftime('%Y-%m-%d %H:%M') }}</time>
+              </div>
+              <p>{{ item.message }}</p>
+              <div class="notification-actions">
+                {% if item.link_url %}
+                  <a href="{{ item.link_url }}">View details ↗</a>
+                {% endif %}
+                {% if not item.is_read %}
+                  <form method="post" action="{{ url_for('notifications.mark_read', notification_id=item.id) }}">
+                    {{ action_form.hidden_tag() }}
+                    <button class="link-button" type="submit">Mark as read</button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+
+      {% if notifications.pages > 1 %}
+        <nav class="pagination" aria-label="Notifications pagination">
+          {% if notifications.has_prev %}
+            <a href="{{ url_for('notifications.list_notifications', page=notifications.prev_num, filter='unread' if unread_only else None) }}">← Previous</a>
+          {% endif %}
+          <span>Page {{ notifications.page }} of {{ notifications.pages }}</span>
+          {% if notifications.has_next %}
+            <a href="{{ url_for('notifications.list_notifications', page=notifications.next_num, filter='unread' if unread_only else None) }}">Next →</a>
+          {% endif %}
+        </nav>
+      {% endif %}
+    {% else %}
+      <div class="empty-state">
+        <h2>No notifications here</h2>
+        <p>{% if unread_only %}You are all caught up.{% else %}Updates about your reports and tasks will appear here.{% endif %}</p>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -29,6 +29,21 @@
         </dl>
         <h2>What you reported</h2>
         <p class="detail-description">{{ complaint.description }}</p>
+        {% if can_modify %}
+          <div class="complaint-manage-actions">
+            <a class="admin-button admin-button-primary" href="{{ url_for('reporting.edit_report', complaint_id=complaint.id) }}">Edit report</a>
+            {% if cancel_form %}
+              <details class="cancel-report-details">
+                <summary class="admin-button admin-button-quiet">Cancel report</summary>
+                <form method="post" action="{{ url_for('reporting.cancel_report', complaint_id=complaint.id) }}" class="admin-action-form">
+                  {{ cancel_form.hidden_tag() }}
+                  <label><span>{{ cancel_form.reason.label.text }}</span>{{ cancel_form.reason() }}</label>
+                  {{ cancel_form.submit(class_="admin-button admin-button-danger") }}
+                </form>
+              </details>
+            {% endif %}
+          </div>
+        {% endif %}
       </article>
 
       {% if complaint.image_filename %}

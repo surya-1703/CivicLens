@@ -18,7 +18,11 @@
               <td><div class="admin-team-cell"><span class="team-avatar" aria-hidden="true">{{ team.name[:1]|upper }}</span><div><strong>{{ team.name }}</strong><small>{{ "Maintenance portal account" if team.user_id else "Team record" }}</small></div></div></td>
               <td><span class="admin-cell-primary">{{ team.email or "No email on file" }}</span><small class="admin-cell-muted">{{ team.phone or "No phone on file" }}</small></td>
               <td>{{ team.specialization.name if team.specialization else "All categories" }}</td>
-              <td>{{ team.assignments|length }}</td>
+              <td>
+                {% set stats = workload.get(team.id, {}) if workload is defined else {} %}
+                <span class="admin-cell-primary">{{ team.assignments|length }} total</span>
+                <small class="admin-cell-muted">{{ stats.get('active', 0) }} active · {{ stats.get('awaiting', 0) }} awaiting · {{ stats.get('resolved', 0) }} resolved</small>
+              </td>
               <td>{% if team.is_active and (not team.user or team.user.is_active) %}<span class="team-availability is-available">Available</span>{% else %}<span class="team-availability is-unavailable">Unavailable</span>{% endif %}</td>
               <td>
                 {% if team.user %}
